@@ -1,0 +1,1483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Resilience Builder — Supply Chain War-Gaming Platform</title>
+<style>
+:root{
+  --navy:#e9eefc; --navy-2:#c4d0f5; --ink:#e7ecf9; --muted:#9aa6cc; --line:rgba(255,255,255,.10);
+  --bg:#070b18; --card:rgba(24,30,58,.62); --accent:#7cc4ff; --accent-d:#a78bfa;
+  --teal:#22d3ee; --good:#34d399; --good-bg:rgba(52,211,153,.16);
+  --green:#10b981; --green-d:#059669; --green-bright:#2dd4bf; --green-light:rgba(16,185,129,.15);
+  --warn:#fbbf24; --warn-bg:rgba(251,191,36,.16); --bad:#fb7185; --bad-bg:rgba(251,113,133,.18); --crit:#f43f5e;
+  --neutral:#9aa6cc; --shadow:0 16px 44px rgba(3,6,20,.55); --shadow-sm:0 2px 10px rgba(3,6,20,.4); --r:14px; --r-sm:10px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  color:var(--ink);background:var(--bg);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4{color:var(--navy);margin:0 0 .4em;line-height:1.25}
+a{color:var(--accent);text-decoration:none}
+button{font-family:inherit}
+.hidden{display:none !important}
+
+/* layout */
+#app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+#side{background:linear-gradient(180deg,#0d2440,#11365d);color:#dbe6f2;padding:22px 16px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 6px 18px}
+.brand .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2e6fb0,var(--green-d));
+  display:grid;place-items:center;color:#fff;font-weight:800;font-size:18px;box-shadow:0 6px 20px rgba(16,185,129,.35)}
+.brand b{display:block;color:#fff;font-size:15px;letter-spacing:.2px}
+.brand span{font-size:11px;color:#8fb0d4;letter-spacing:.6px;text-transform:uppercase}
+.navlbl{font-size:10.5px;letter-spacing:1.4px;text-transform:uppercase;color:#6f93bd;margin:18px 8px 6px}
+.nav{display:flex;flex-direction:column;gap:3px}
+.nav a{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:9px;color:#cfe0f1;font-size:14px;cursor:pointer;transition:.15s}
+.nav a:hover{background:rgba(16,185,129,.12);color:#2dd4bf}
+.nav a.active{background:linear-gradient(135deg,rgba(46,111,176,.32),rgba(16,185,129,.24));color:#fff;box-shadow:inset 0 0 0 1px rgba(16,185,129,.35)}
+.nav a .ic{width:18px;text-align:center;opacity:.9}
+.side-foot{margin-top:22px;padding:13px;border-radius:11px;background:rgba(255,255,255,.06);font-size:12px;color:#a9c4e0}
+.side-foot b{color:#fff}
+
+#main{padding:26px 34px 60px;max-width:1180px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px}
+.topbar .ctx{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);
+  border-radius:999px;padding:5px 12px;font-size:12.5px;color:var(--muted);box-shadow:var(--shadow-sm)}
+.chip b{color:var(--navy)}
+.chip.dot::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--green-bright);box-shadow:0 0 8px rgba(45,212,191,.6)}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;padding:10px 16px;font-size:14px;
+  font-weight:600;cursor:pointer;transition:.15s;background:#eef2f7;color:var(--navy)}
+.btn:hover{filter:brightness(.98);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,var(--green),var(--green-d));color:#fff;box-shadow:0 6px 16px rgba(16,185,129,.4);border:1px solid rgba(45,212,191,.3)}
+.btn.primary:hover{box-shadow:0 8px 24px rgba(16,185,129,.5);filter:brightness(1.1)}
+.btn.ghost{background:#fff;border:1px solid var(--line);color:var(--navy)}
+.btn.sm{padding:7px 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;box-shadow:var(--shadow);margin-bottom:20px}
+.card.tight{padding:16px}
+.grid{display:grid;gap:18px}
+.g2{grid-template-columns:1fr 1fr}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+@media(max-width:900px){.g2,.g3,.g4{grid-template-columns:1fr}#app{grid-template-columns:1fr}#side{position:static;height:auto}}
+
+.h-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.eyebrow{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--accent);font-weight:700}
+.lead{color:var(--muted);font-size:14.5px}
+.divider{height:1px;background:var(--line);margin:18px 0}
+
+/* metric tiles */
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.metric{background:#f7fafd;border:1px solid var(--line);border-radius:12px;padding:13px 15px}
+.metric .k{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+.metric .v{font-size:23px;font-weight:800;color:var(--navy);margin-top:3px;line-height:1.1}
+.metric .s{font-size:11.5px;color:var(--muted);margin-top:2px}
+.metric.alert{background:var(--bad-bg);border-color:#f2c9c3}
+.metric.alert .v{color:var(--bad)}
+.metric.warn{background:var(--warn-bg);border-color:#eeddb6}
+.metric.success{background:var(--green-light);border-color:#a7f3d0}
+.metric.success .v{color:var(--green)}
+
+/* disruption banner */
+.disrupt{border-radius:var(--r);padding:22px 24px;color:#fff;
+  background:radial-gradient(120% 140% at 0% 0%,#7a1f15 0%,#3a1410 60%,#220b08 100%);box-shadow:var(--shadow)}
+.disrupt .tag{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.14);
+  padding:5px 12px;border-radius:999px;font-size:11.5px;letter-spacing:1.2px;text-transform:uppercase;font-weight:700}
+.disrupt h2{color:#fff;margin:12px 0 8px;font-size:24px}
+.disrupt p{color:#f3dcd8;margin:0;font-size:15px;max-width:760px}
+.disrupt .pulse{width:8px;height:8px;border-radius:50%;background:#ff6b5a;box-shadow:0 0 0 0 rgba(255,107,90,.7);animation:pulse 1.6s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,107,90,.7)}70%{box-shadow:0 0 0 9px rgba(255,107,90,0)}100%{box-shadow:0 0 0 0 rgba(255,107,90,0)}}
+
+/* decision options */
+.opt{border:1.5px solid var(--line);border-radius:12px;padding:15px 16px;cursor:pointer;transition:.15s;background:#fff;position:relative}
+.opt:hover{border-color:var(--green-bright);box-shadow:0 8px 24px rgba(16,185,129,.25),0 0 1px rgba(45,212,191,.5);transform:translateY(-2px)}
+.opt.sel{border-color:var(--green-bright);background:linear-gradient(135deg,#f3f8fd,rgba(16,185,129,.08));box-shadow:inset 0 0 0 2px rgba(16,185,129,.12)}
+.opt .ttl{font-weight:700;color:var(--navy);font-size:15px;margin-bottom:9px;display:flex;gap:9px;align-items:flex-start}
+.opt .ttl .ix{flex:0 0 22px;height:22px;border-radius:6px;background:#eef2f7;color:var(--navy);font-size:12px;
+  display:grid;place-items:center;font-weight:800;margin-top:1px}
+.imp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px}
+.imp .cell{background:#f7fafd;border-radius:8px;padding:7px 9px}
+.imp .cell .l{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600}
+.imp .cell .n{font-size:15px;font-weight:800;margin-top:1px}
+.opt .note{font-size:12.5px;color:var(--muted);margin-top:10px}
+.pos{color:var(--good)} .neg{color:var(--bad)} .neu{color:var(--neutral)}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11px;font-weight:700}
+.pill.Reduced{background:var(--good-bg);color:var(--good)}
+.pill.Neutral{background:#eef2f7;color:var(--neutral)}
+.pill.Elevated{background:var(--warn-bg);color:var(--warn)}
+.pill.Critical{background:var(--bad-bg);color:var(--bad)}
+
+/* outcome / insight */
+.outcome{border-left:4px solid var(--teal);background:#eefaf7;border-radius:10px;padding:14px 16px;margin:14px 0}
+.insight{border-left:4px solid var(--accent);background:#eef4fb;border-radius:10px;padding:13px 16px;margin:12px 0;font-size:14px}
+.insight b{color:var(--accent-d)}
+
+/* score */
+.scorewrap{display:grid;grid-template-columns:200px 1fr;gap:24px;align-items:center}
+@media(max-width:700px){.scorewrap{grid-template-columns:1fr}}
+.gauge{position:relative;width:180px;height:180px;margin:0 auto}
+.gauge .num{position:absolute;inset:0;display:grid;place-items:center;flex-direction:column;text-align:center}
+.gauge .num b{font-size:44px;color:var(--navy);line-height:1;font-weight:800}
+.gauge .num span{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
+.subscore{margin-bottom:11px}
+.subscore .row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px}
+.subscore .row b{color:var(--navy)}
+.bar{height:9px;background:#eef2f7;border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--green),var(--green-bright));box-shadow:0 0 12px rgba(16,185,129,.4)}
+.bench{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:6px}
+.bench b{color:var(--navy)}
+
+/* tables */
+table.tbl{width:100%;border-collapse:collapse;font-size:13.5px}
+table.tbl th{background:var(--navy);color:#fff;text-align:left;padding:10px 12px;font-weight:600;font-size:12.5px}
+table.tbl td{padding:10px 12px;border-bottom:1px solid var(--line)}
+table.tbl tr:nth-child(even) td{background:#f7fafd}
+table.tbl tr:last-child td{border-bottom:0}
+
+/* forms */
+label.fld{display:block;margin-bottom:14px}
+label.fld .lbl{font-size:13px;font-weight:600;color:var(--navy);margin-bottom:6px;display:block}
+select,input[type=text],input[type=number],textarea{width:100%;padding:10px 12px;border:1px solid var(--line);
+  border-radius:9px;font-size:14px;font-family:inherit;background:#fff;color:#0f172a;transition:all .2s ease}
+select:hover,input:hover,textarea:hover{border-color:var(--green-bright);transform:translateY(-1px);box-shadow:0 4px 12px rgba(16,185,129,.15)}
+select:focus,input:focus,textarea:focus{outline:0;border-color:var(--green);box-shadow:0 0 0 3px rgba(16,185,129,.18)}
+/* dropdown options - ensure visibility on dark theme */
+select option{background:#0f1d34;color:#e6f0ff;padding:10px;font-weight:500}
+select option:hover,select option:focus,select option:checked{background:linear-gradient(135deg,#10b981,#059669) !important;color:#fff !important}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1;min-width:120px;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:11px;font-size:13.5px;cursor:pointer;color:var(--navy);font-weight:600}
+.seg button.on{border-color:var(--green-bright);background:rgba(16,185,129,.12);box-shadow:0 0 0 2px rgba(16,185,129,.15)}
+.scale{display:flex;gap:6px}
+.scale button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:9px 0;font-weight:700;color:var(--muted);cursor:pointer;transition:.15s}
+.scale button:hover{border-color:var(--green-bright)}
+.scale button.on{border-color:var(--green-bright);background:linear-gradient(135deg,var(--green),var(--green-d));color:#fff;box-shadow:0 4px 12px rgba(16,185,129,.3)}
+
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(16,41,69,.55);backdrop-filter:blur(3px);display:grid;place-items:center;z-index:50;padding:20px}
+.modal{background:#fff;border-radius:18px;max-width:560px;width:100%;padding:30px;box-shadow:0 30px 80px rgba(0,0,0,.35);max-height:92vh;overflow:auto}
+.modal h2{font-size:22px}
+.steps{display:flex;gap:6px;margin:18px 0}
+.steps i{flex:1;height:5px;border-radius:999px;background:#e3e9f0}
+.steps i.on{background:var(--accent)}
+
+/* misc */
+.tier{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;font-weight:700;font-size:13px}
+.muted{color:var(--muted)}
+.badge{display:inline-block;background:#eef2f7;color:var(--navy);border-radius:6px;padding:2px 8px;font-size:11.5px;font-weight:700}
+.empty{text-align:center;color:var(--muted);padding:34px}
+.empty .big{font-size:34px;margin-bottom:8px}
+.kpi-trend{display:flex;align-items:flex-end;gap:5px;height:54px}
+.kpi-trend i{flex:1;background:linear-gradient(180deg,#2e6fb0,#7fb0e0);border-radius:4px 4px 0 0;min-height:5px}
+.flex{display:flex;gap:10px;align-items:center}
+.between{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.tag-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.disabled-note{font-size:12px;color:var(--muted);text-align:center;margin-top:10px}
+.print-only{display:none}
+
+/* ===================== AESTHETIC DARK LAYER (vibrant, dynamic) ===================== */
+@keyframes auroraShift{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+@keyframes viewIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes sheen{0%{background-position:-200% 0}100%{background-position:200% 0}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+
+html{background:#070b18}
+body{
+  color:var(--ink) !important;
+  background:
+    radial-gradient(900px 520px at 10% -10%, rgba(123,97,255,.30), transparent 60%),
+    radial-gradient(820px 540px at 102% -4%, rgba(34,211,238,.20), transparent 55%),
+    radial-gradient(760px 640px at 50% 118%, rgba(236,72,153,.18), transparent 60%),
+    linear-gradient(135deg,#070b18,#0b1024 45%,#0a0f22) !important;
+  background-attachment:fixed !important;
+}
+body::before{content:"";position:fixed;inset:-25%;z-index:-1;pointer-events:none;opacity:.55;
+  background:linear-gradient(120deg, rgba(124,196,255,.12), rgba(167,139,250,.12), rgba(34,211,238,.10), rgba(236,72,153,.12));
+  background-size:320% 320%;animation:auroraShift 20s ease infinite;filter:blur(24px)}
+
+#side{background:linear-gradient(180deg, rgba(13,18,40,.94), rgba(9,13,30,.94)) !important;
+  border-right:1px solid rgba(255,255,255,.07);backdrop-filter:blur(12px)}
+.brand .logo{background:linear-gradient(135deg,#6d5efc,#22d3ee) !important;box-shadow:0 10px 26px rgba(109,94,252,.55) !important;animation:floaty 6s ease-in-out infinite}
+.nav a{color:#c5d2f0}
+.nav a.active{background:linear-gradient(90deg, rgba(109,94,252,.40), rgba(34,211,238,.12)) !important;color:#fff !important;
+  box-shadow:inset 0 0 0 1px rgba(140,170,255,.35), 0 6px 18px rgba(109,94,252,.30)}
+.navlbl{color:#7f8fc0 !important}
+
+h1,h2,h3,h4{color:#eef2ff !important;letter-spacing:.2px}
+#view h1,.modal h2{background:linear-gradient(100deg,#8ab4ff,#c4a3ff 42%,#5eead4);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent !important;color:transparent !important}
+.eyebrow{color:#7cc4ff !important;letter-spacing:1.7px}
+.lead,.muted,.disabled-note,.metric .s,.metric .k{color:var(--muted) !important}
+a{color:#8ab4ff}
+
+.card,.opt,.metric,.modal,.insight,.outcome,.alert-banner{
+  background:linear-gradient(165deg, rgba(30,38,72,.66), rgba(15,20,42,.60)) !important;
+  border:1px solid rgba(255,255,255,.09) !important;
+  -webkit-backdrop-filter:blur(13px) saturate(125%);backdrop-filter:blur(13px) saturate(125%);
+  box-shadow:0 16px 44px rgba(3,6,20,.5), inset 0 1px 0 rgba(255,255,255,.05) !important}
+.card{position:relative;overflow:hidden;transition:transform .18s ease, box-shadow .18s ease}
+.card::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,#7c5cff,#a855f7,#22d3ee);opacity:.75}
+.card:hover{transform:translateY(-3px);box-shadow:0 26px 60px rgba(3,6,20,.62), 0 0 0 1px rgba(124,196,255,.18) inset !important}
+.metric{box-shadow:none !important}
+.metric .v{color:#fff !important}
+.imp .cell{background:rgba(255,255,255,.04) !important}
+.insight{border-left:3px solid #8ab4ff !important}
+.outcome{border-left:3px solid #5eead4 !important}
+.divider{background:rgba(255,255,255,.10) !important}
+
+select,input,textarea,.chip,.btn,.btn.ghost,.seg button,.scale button{
+  background:rgba(255,255,255,.05) !important;color:#e6f0ff !important;border-color:rgba(255,255,255,.13) !important;transition:all .25s cubic-bezier(.4,0,.2,1) !important}
+select:hover,input:hover,textarea:hover{border-color:rgba(45,212,191,.5) !important;background:rgba(16,185,129,.08) !important;transform:translateY(-1px)}
+/* dropdown options always readable */
+select option{background:#0f1d34 !important;color:#e6f0ff !important;padding:10px}
+select option:hover,select option:focus,select option:checked{background:linear-gradient(135deg,#10b981,#059669) !important;color:#fff !important}
+.chip b{color:#eaf0ff}
+.btn{transition:transform .25s cubic-bezier(.34,1.56,.64,1), box-shadow .25s ease, filter .2s ease}
+.btn:hover{transform:translateY(-3px) scale(1.02)}
+.btn:active{transform:translateY(-1px) scale(.98)}
+/* Navigation hover slide effect */
+.nav a{transition:all .25s cubic-bezier(.4,0,.2,1) !important;position:relative}
+.nav a:hover{transform:translateX(4px);background:linear-gradient(90deg,rgba(16,185,129,.18),rgba(45,212,191,.06)) !important;color:#5eead4 !important}
+.nav a.active{transform:translateX(2px)}
+/* Card hover lift */
+.card{transition:transform .3s cubic-bezier(.4,0,.2,1), box-shadow .3s ease, border-color .3s ease !important}
+.card:hover{transform:translateY(-4px) !important}
+/* Option (decision) hover glow */
+.opt{transition:all .25s cubic-bezier(.4,0,.2,1) !important}
+.opt:hover{transform:translateY(-3px) !important}
+/* Chip pulse on hover */
+.chip{transition:all .2s ease}
+.chip:hover{transform:translateY(-1px);background:rgba(16,185,129,.12) !important;border-color:rgba(45,212,191,.4) !important}
+/* Metric tile hover */
+.metric{transition:all .25s ease}
+.metric:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(16,185,129,.18) !important;border-color:rgba(45,212,191,.3) !important}
+.btn.primary{background:linear-gradient(135deg,#6d5efc,#8b5cf6 45%,#22d3ee) !important;color:#fff !important;border:0 !important;
+  box-shadow:0 10px 26px rgba(123,97,255,.45) !important}
+.btn.primary:hover{box-shadow:0 16px 38px rgba(123,97,255,.62) !important}
+.seg button.on,.scale button.on{background:linear-gradient(135deg,#6d5efc,#22d3ee) !important;color:#fff !important;border-color:transparent !important;box-shadow:0 8px 20px rgba(109,94,252,.4) !important}
+
+table.tbl th{background:linear-gradient(135deg,#202a5e,#27306a) !important;color:#dfe6ff !important;border-bottom:1px solid rgba(255,255,255,.10)}
+table.tbl td{border-color:rgba(255,255,255,.08) !important;color:var(--ink)}
+table.tbl tr:nth-child(even) td{background:rgba(255,255,255,.03) !important}
+
+.bar{background:rgba(255,255,255,.09) !important}
+.bar i{background:linear-gradient(90deg,#22d3ee,#6d5efc,#a855f7) !important;box-shadow:0 0 12px rgba(109,94,252,.6)}
+.kpi-trend i{background:linear-gradient(180deg,#22d3ee,#6d5efc) !important;box-shadow:0 0 10px rgba(34,211,238,.45);border-radius:6px 6px 0 0}
+
+.pill.Reduced{background:rgba(52,211,153,.18) !important;color:#6ee7b7 !important}
+.pill.Neutral{background:rgba(255,255,255,.08) !important;color:#c5d2f0 !important}
+.pill.Elevated{background:rgba(251,191,36,.18) !important;color:#fcd34d !important}
+.pill.Critical{background:rgba(251,113,133,.20) !important;color:#fda4af !important}
+.badge{background:rgba(255,255,255,.08) !important;color:#cdd8f5 !important;border:1px solid rgba(255,255,255,.08)}
+
+.disrupt{box-shadow:0 20px 54px rgba(180,30,40,.42), inset 0 1px 0 rgba(255,255,255,.08) !important;position:relative;overflow:hidden}
+.disrupt::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(120deg,transparent,rgba(255,255,255,.10),transparent);background-size:220% 100%;animation:sheen 7s linear infinite}
+
+#view{animation:viewIn .45s ease both}
+.modal-bg{background:rgba(5,8,20,.72) !important;-webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px)}
+.empty{color:var(--muted)}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-thumb{background:linear-gradient(180deg,#6d5efc,#22d3ee);border-radius:10px}
+*::-webkit-scrollbar-track{background:rgba(255,255,255,.04)}
+/* =================== end aesthetic layer =================== */
+
+/* ---- Claude Cowork studio ---- */
+pre.rb-prompt{white-space:pre-wrap;word-break:break-word;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);
+  border-radius:10px;padding:13px 15px;font-size:12.5px;line-height:1.5;color:#dbe6f7;max-height:240px;overflow:auto;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;margin:0 0 12px}
+code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px;font-size:12.5px;color:#bfe0ff;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+ol.lead{padding-left:20px;margin:10px 0 0} ol.lead li{margin-bottom:5px}
+#rbToast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(8px);background:linear-gradient(135deg,#6d5efc,#22d3ee);
+  color:#fff;padding:11px 18px;border-radius:12px;font-size:13.5px;font-weight:600;box-shadow:0 12px 30px rgba(109,94,252,.5);
+  z-index:99;opacity:0;pointer-events:none;transition:opacity .2s ease,transform .2s ease}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div class="brand">
+      <div class="logo">RB</div>
+      <div><b>Resilience Builder</b><span>War-Game Console</span></div>
+    </div>
+    <div class="navlbl">Simulate</div>
+    <nav class="nav" id="nav">
+      <a data-view="dashboard"><span class="ic">▮</span> Command Center</a>
+      <a data-view="sim"><span class="ic">◈</span> Run Simulation</a>
+      <a data-view="wargame"><span class="ic">⚔</span> War-Game Lab</a>
+    </nav>
+    <div class="navlbl">Assess</div>
+    <nav class="nav">
+      <a data-view="profiler"><span class="ic">◎</span> Supplier Risk Profiler</a>
+      <a data-view="maturity"><span class="ic">▲</span> Maturity Assessment</a>
+    </nav>
+    <div class="navlbl">Library</div>
+    <nav class="nav">
+      <a data-view="playbooks"><span class="ic">▤</span> Playbooks &amp; History</a>
+    </nav>
+    <div class="navlbl">AI Engine</div>
+    <nav class="nav">
+      <a data-view="cowork"><span class="ic">✦</span> Cowork Studio</a>
+    </nav>
+    <div class="side-foot">
+      <b>Simulation mode</b><br/>
+      All figures are training estimates, not live market data. <span id="sf-ctx"></span>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div class="topbar">
+      <div class="ctx" id="ctxbar"></div>
+      <button class="btn ghost sm" id="newSessionBtn">↻ New Session</button>
+    </div>
+    <div id="view"></div>
+  </main>
+</div>
+
+<div id="modalHost"></div>
+
+<!-- Claude Cowork bridge: AI-generated scenarios + coaching live here.
+     Loads via <script src> (works on file:// — no server, no fetch). Safe if absent. -->
+<script src="cowork-data.js"></script>
+
+<script>
+/* ============================================================
+   RESILIENCE BUILDER — client-side simulation engine + UI
+   Self-contained, dependency-free. Open index.html in a browser.
+   AI engine = Claude Cowork: it writes fresh scenarios & coaching
+   into cowork-data.js, which this app loads. No Docker / Node / API key.
+   ============================================================ */
+/* ====================== DATA ====================== */
+const INDUSTRIES = ["Automotive Components","Consumer Electronics","Food & Beverage","Pharmaceuticals & Medical","Retail & Apparel","Industrial Equipment"];
+const GEOGRAPHIES = ["Asia-Pacific","Eastern Europe","North America","Western Europe","Latin America","Middle East & Africa"];
+const POSTURES = [
+  {key:"Lean/Reactive", label:"Lean / Reactive", desc:"Cost-optimized, minimal buffers, limited backup sourcing."},
+  {key:"Moderate/Developing", label:"Moderate / Developing", desc:"Some buffers and secondary suppliers; ad-hoc playbooks."},
+  {key:"Mature/Proactive", label:"Mature / Proactive", desc:"Diversified sourcing, monitored risk, rehearsed playbooks."}
+];
+
+/* Risk label -> color class handled in UI. Each option carries display impacts AND 0-100 sub-scores. */
+const SCENARIOS = [
+{
+  id:"port", type:"Port Closure", focus:"logistics", difficulty:1,
+  supplier:"SupplyCore Ltd.", component:"electronic control modules", city:"Linhai",
+  metrics:{invDays:11, po:"$2.3M", skus:47, window:18, fin:["$1.8M","$4.5M"]},
+  narrative:"Your primary logistics hub at the Port of {CITY} ({GEO}) has been shut down indefinitely after a labor strike. {SUP}, your Tier-1 supplier for {COMP}, cannot ship pending orders totaling {PO}. Current safety stock lasts {INV} days. Air-freight capacity out of the region is limited and Q3 production commitments are at risk.",
+  rounds:[
+    { id:"r1", prompt:"The hub is closed indefinitely. How do you protect the next "+18+" days of production?",
+      options:[
+        {key:"air", label:"Activate an air-freight bridge for critical SKUs", cost:25, lead:-14, service:15, risk:"Neutral",
+         note:"Protects the highest-priority lines fast, at a steep freight premium.",
+         outcome:"Air bridge secured for your top 12 SKUs. About 78% of at-risk production is protected, but the freight premium compresses category margin this quarter.",
+         insight:"Air capacity out of the region is tight. Lock your allocation now, before competitors absorb it.",
+         scores:{cost:45,service:90,lead:88,risk:62}},
+        {key:"second", label:"Expedite-qualify a secondary regional supplier", cost:12, lead:-6, service:6, risk:"Reduced",
+         note:"Reduces single-point dependency, but qualification under pressure adds quality risk.",
+         outcome:"A secondary supplier is onboarded under expedited qualification. Partial volume flows within 9 days and your single-point dependency drops.",
+         insight:"Dual-sourcing lowers structural risk, but fast-tracked qualification raises quality risk. Add incoming inspection on first lots.",
+         scores:{cost:68,service:72,lead:66,risk:84}},
+        {key:"reroute", label:"Reroute partial shipments via an alternate port + inland trucking", cost:9, lead:-7, service:7, risk:"Neutral",
+         note:"Recovers a majority of volume at moderate cost.",
+         outcome:"You reroute through an alternate port with inland trucking. Roughly 60% of volume is recovered at a moderate premium.",
+         scores:{cost:72,service:74,lead:70,risk:64}},
+        {key:"drawdown", label:"Draw down safety stock and hold", cost:0, lead:0, service:-10, risk:"Elevated",
+         note:"Avoids spend now, but leaves you highly exposed if the closure extends.",
+         outcome:"You burn buffer to avoid spend. Stock is now ~4 days. You are highly exposed if the closure runs long.",
+         scores:{cost:88,service:48,lead:55,risk:38}},
+        {key:"delay", label:"Delay customer orders by 3 weeks", cost:0, lead:21, service:-22, risk:"Elevated",
+         note:"Zero direct cost, but customers and service KPIs absorb the hit.",
+         outcome:"You negotiate pushouts. Two key accounts escalate and your service KPIs slip noticeably.",
+         scores:{cost:85,service:30,lead:25,risk:45}}
+      ]},
+    { id:"r2", prompt:"Closure is now expected to last 6+ weeks and a second regional supplier reports congestion. Next move?",
+      options:[
+        {key:"outregion", label:"Diversify to an out-of-region (nearshore) source", cost:18, lead:-4, service:8, risk:"Reduced",
+         note:"Attacks the root cause: geographic concentration.",
+         outcome:"A nearshore source is brought online. Unit cost is higher, but geographic concentration falls and supply is durable.",
+         insight:"This addresses the root cause, geographic concentration, rather than the symptom of one closed port.",
+         scores:{cost:60,service:78,lead:64,risk:88}},
+        {key:"doubleair", label:"Double the air-freight program", cost:30, lead:-16, service:14, risk:"Elevated",
+         note:"Service stays high, but freight spend becomes material.",
+         outcome:"Service is protected, but freight spend is now material and the CFO flags the margin impact.",
+         scores:{cost:35,service:86,lead:90,risk:42}},
+        {key:"ration", label:"Build a strategic buffer and ration allocation to top customers", cost:10, lead:2, service:4, risk:"Neutral",
+         note:"Protects revenue concentration; smaller accounts slip.",
+         outcome:"You allocate to your highest-margin accounts. Revenue concentration is protected; some smaller accounts slip.",
+         scores:{cost:66,service:68,lead:58,risk:66}},
+        {key:"hope", label:"Hold and wait for the port to reopen", cost:0, lead:14, service:-18, risk:"Critical",
+         note:"A gamble with no mitigation.",
+         outcome:"You gamble on reopening. The closure persists and you stock out on 9 SKUs.",
+         scores:{cost:80,service:34,lead:30,risk:20}}
+      ]}
+  ],
+  bestPractices:[
+    "Pre-qualify out-of-region backup suppliers before disruption strikes (dual / multi-sourcing).",
+    "Maintain a costed air-freight contingency plan with pre-negotiated capacity allocation.",
+    "Segment SKUs by criticality and margin so scarce capacity is rationed rationally."
+  ]
+},
+{
+  id:"insolvency", type:"Tier-1 Supplier Insolvency", focus:"supplier", difficulty:2,
+  supplier:"NorthBridge Components", component:"precision machined housings", city:"—",
+  metrics:{invDays:21, po:"$3.1M", skus:33, window:30, fin:["$2.5M","$6.0M"]},
+  narrative:"{SUP}, your sole Tier-1 supplier for {COMP} in {GEO}, has filed for insolvency protection. Deliveries are frozen and your tooling and IP are tied up in the proceedings. You hold {INV} days of stock against {PO} in open commitments.",
+  rounds:[
+    { id:"r1", prompt:"Your sole-source supplier is insolvent. Secure continuity.",
+      options:[
+        {key:"tooling", label:"Negotiate release of your tooling and WIP from the administrator", cost:14, lead:-3, service:10, risk:"Reduced",
+         note:"Recovers the asset that makes re-sourcing fast.",
+         outcome:"You negotiate release of your tooling and work-in-progress. Continuity is protected while you re-source.",
+         insight:"Recovering tooling and IP is the critical lever in an insolvency. Without it, re-sourcing lead times balloon.",
+         scores:{cost:58,service:82,lead:64,risk:80}},
+        {key:"resource", label:"Emergency re-source to a new supplier", cost:22, lead:18, service:-8, risk:"Reduced",
+         note:"Durable fix, but tooling transfer and PPAP add weeks.",
+         outcome:"A new supplier is engaged, but tooling transfer and PPAP qualification add roughly 8 weeks. A bridge supply is still needed.",
+         scores:{cost:52,service:55,lead:40,risk:76}},
+        {key:"sweep", label:"Buy out remaining finished inventory at a premium", cost:16, lead:-1, service:6, risk:"Neutral",
+         note:"Buys time; does not solve continuity.",
+         outcome:"You sweep the remaining finished-goods inventory. It buys about 3 weeks but does not solve continuity.",
+         scores:{cost:60,service:70,lead:62,risk:58}},
+        {key:"finance", label:"Bridge-finance the supplier to keep the line running", cost:20, lead:-2, service:12, risk:"Elevated",
+         note:"Keeps parts flowing, but deepens your exposure to a failing entity.",
+         outcome:"You bridge-finance the supplier. Parts keep flowing short-term, but you are now tied to a distressed entity.",
+         insight:"Financing a distressed sole-source can deepen exposure. Use it only as a time-boxed bridge with a defined exit.",
+         scores:{cost:50,service:84,lead:66,risk:44}},
+        {key:"wait", label:"Wait for the administrator to find a buyer", cost:0, lead:25, service:-20, risk:"Critical",
+         note:"Cedes control of your timeline entirely.",
+         outcome:"You wait for a buyer. Timelines slip badly and stockouts begin on critical lines.",
+         scores:{cost:82,service:32,lead:26,risk:22}}
+      ]},
+    { id:"r2", prompt:"Continuity is bridged. How do you de-risk this category for the long term?",
+      options:[
+        {key:"dual", label:"Establish a qualified dual-source with reserved capacity", cost:12, lead:-2, service:6, risk:"Reduced",
+         note:"Removes the structural single-source risk.",
+         outcome:"You split the award and reserve capacity at a second source. The structural single-source risk is removed.",
+         insight:"This is the best-practice exit from a sole-source dependency.",
+         scores:{cost:64,service:74,lead:62,risk:90}},
+        {key:"insource", label:"Vertically integrate and insource machining", cost:28, lead:10, service:4, risk:"Neutral",
+         note:"Maximum control, but capex-heavy and slow.",
+         outcome:"You insource machining. It gives control but is capex-heavy, slow to stand up, and dilutes focus.",
+         scores:{cost:40,service:64,lead:50,risk:70}},
+        {key:"single", label:"Sign a deeper contract with a single new supplier", cost:8, lead:-1, service:4, risk:"Elevated",
+         note:"Cheaper, but recreates single-source risk under a new name.",
+         outcome:"You consolidate with one new supplier. It is cheaper but recreates single-source risk under a new name.",
+         scores:{cost:70,service:66,lead:60,risk:46}},
+        {key:"buffer", label:"Hold a larger inventory buffer only", cost:6, lead:0, service:2, risk:"Neutral",
+         note:"Cheap insurance, but does not fix dependency.",
+         outcome:"You raise the inventory buffer. It is cheap insurance but does not address the underlying dependency.",
+         scores:{cost:72,service:60,lead:58,risk:56}}
+      ]}
+  ],
+  bestPractices:[
+    "Retain ownership and recovery rights for tooling, fixtures, and IP in every supplier contract.",
+    "Avoid sole-sourcing critical categories; keep a qualified secondary with reserved capacity.",
+    "Monitor supplier financial health (credit scores, payment behavior) as an early-warning signal."
+  ]
+},
+{
+  id:"tariff", type:"Tariff & Trade Shock", focus:"trade", difficulty:2,
+  supplier:"Meridian Industrial", component:"aluminum sub-assemblies", city:"—",
+  metrics:{invDays:35, po:"$4.2M", skus:60, window:45, fin:["$3.0M","$9.0M"]},
+  narrative:"A sudden 30% tariff has been imposed on {COMP} imported into your market from your primary sourcing region in {GEO}, effective in 30 days. Landed cost on {PO} of annual spend is about to jump materially.",
+  rounds:[
+    { id:"r1", prompt:"A 30% tariff lands in 30 days. Protect landed cost and continuity.",
+      options:[
+        {key:"forward", label:"Forward-buy and pre-position inventory before the tariff date", cost:9, lead:-2, service:6, risk:"Neutral",
+         note:"Buys runway; raises cash and holding cost.",
+         outcome:"You pull forward ~90 days of demand ahead of the tariff. Cash and holding cost rise, but you buy negotiating runway.",
+         insight:"Forward-buying is a bridge, not a fix. Use the runway to re-source or re-engineer the input.",
+         scores:{cost:64,service:72,lead:64,risk:60}},
+        {key:"shift", label:"Shift sourcing to a non-tariffed country (near/friend-shore)", cost:14, lead:6, service:4, risk:"Reduced",
+         note:"Structural fix; higher unit cost than pre-tariff but below tariffed landed cost.",
+         outcome:"You qualify a supplier outside the tariff scope. Unit cost is above the old price but well below the tariffed landed cost, and exposure drops.",
+         scores:{cost:60,service:66,lead:56,risk:86}},
+        {key:"reclass", label:"Pursue tariff engineering, reclassification, and origin review", cost:4, lead:3, service:3, risk:"Neutral",
+         note:"Legitimate partial relief; needs trade-compliance sign-off.",
+         outcome:"Legitimate reclassification and origin optimization trim the effective duty. Partial relief, pending trade-compliance sign-off.",
+         scores:{cost:74,service:64,lead:60,risk:62}},
+        {key:"absorb", label:"Absorb the tariff and hold price", cost:30, lead:0, service:2, risk:"Elevated",
+         note:"Protects customers short-term; margin compression is unsustainable.",
+         outcome:"You absorb the duty. Category margin compresses ~30%, protecting customers short-term but unsustainably.",
+         scores:{cost:28,service:62,lead:60,risk:44}},
+        {key:"surcharge", label:"Pass the cost to customers via a surcharge", cost:30, lead:0, service:-10, risk:"Elevated",
+         note:"Protects margin; price-sensitive accounts may leave.",
+         outcome:"A surcharge protects margin, but two price-sensitive accounts begin shopping competitors.",
+         scores:{cost:66,service:48,lead:60,risk:50}}
+      ]},
+    { id:"r2", prompt:"The tariff is confirmed permanent. Lock in a durable cost structure.",
+      options:[
+        {key:"dualregion", label:"Run a dual-region split (tariffed + non-tariffed) with volume flex", cost:10, lead:2, service:6, risk:"Reduced",
+         note:"Hedges future trade volatility.",
+         outcome:"A flexible dual-region split lets you shift volume as policy changes. You are hedged against future trade volatility.",
+         insight:"Flexible dual-region sourcing is the durable hedge against an unpredictable trade environment.",
+         scores:{cost:66,service:72,lead:62,risk:88}},
+        {key:"migrate", label:"Fully migrate to a nearshore source", cost:16, lead:5, service:5, risk:"Reduced",
+         note:"Simple and resilient; concentrates in one new region.",
+         outcome:"You migrate fully to nearshore. Resilient and simpler to manage, though it concentrates volume in one new region.",
+         scores:{cost:58,service:68,lead:56,risk:82}},
+        {key:"redesign", label:"Redesign the product to substitute the tariffed input", cost:6, lead:20, service:3, risk:"Neutral",
+         note:"High payoff, long lead via VA/VE.",
+         outcome:"A value-engineering effort removes the tariffed input. High long-run payoff, but a long lead to qualify.",
+         scores:{cost:62,service:62,lead:42,risk:64}},
+        {key:"stay", label:"Stay and keep absorbing the duty", cost:28, lead:0, service:0, risk:"Critical",
+         note:"No structural change; permanent margin drag.",
+         outcome:"You make no structural change. The duty becomes a permanent margin drag and a competitive disadvantage.",
+         scores:{cost:30,service:58,lead:60,risk:26}}
+      ]}
+  ],
+  bestPractices:[
+    "Map landed cost (including duties) by origin and keep qualified suppliers across trade blocs.",
+    "Use forward-buying only as runway to a structural re-source or product redesign.",
+    "Engage trade-compliance early; classification and origin rules can legitimately reduce duty."
+  ]
+},
+{
+  id:"material", type:"Critical Material Shortage", focus:"material", difficulty:3,
+  supplier:"Helios Materials", component:"high-purity polymer resin", city:"—",
+  metrics:{invDays:16, po:"$2.8M", skus:52, window:24, fin:["$2.2M","$7.0M"]},
+  narrative:"A force-majeure event at a key upstream producer has cut global supply of {COMP} by roughly 40%. Supply is now rationed (allocation) across the industry and spot prices have spiked. You source through {SUP} and hold {INV} days of stock.",
+  rounds:[
+    { id:"r1", prompt:"Allocation is cut 40% industry-wide. Secure supply for critical lines.",
+      options:[
+        {key:"lock", label:"Lock a long-term allocation contract at a premium", cost:20, lead:-3, service:12, risk:"Reduced",
+         note:"Certainty of supply at a higher price.",
+         outcome:"You secure guaranteed allocation. The premium hurts, but supply certainty through the shortage is locked in.",
+         insight:"In allocation markets, certainty of supply usually beats chasing a lower spot price.",
+         scores:{cost:52,service:84,lead:66,risk:82}},
+        {key:"sub", label:"Qualify an alternate / substitute material grade", cost:8, lead:14, service:4, risk:"Neutral",
+         note:"Reduces dependence; burns testing time.",
+         outcome:"Engineering qualifies a substitute grade. It reduces dependence on the constrained material but burns ~14 days of testing.",
+         scores:{cost:66,service:62,lead:46,risk:66}},
+        {key:"spot", label:"Chase supply on the open spot market", cost:34, lead:-6, service:8, risk:"Elevated",
+         note:"Fast but volatile, with no certainty.",
+         outcome:"You chase spot supply. Pricing is volatile, fills are partial, and there is no certainty of continuity.",
+         scores:{cost:26,service:76,lead:72,risk:40}},
+        {key:"triage", label:"Prioritize high-margin SKUs and suspend low-margin lines", cost:2, lead:3, service:-6, risk:"Neutral",
+         note:"Protects profit; some customers affected.",
+         outcome:"You triage production to protect profit. Low-margin lines idle and some customers are affected.",
+         scores:{cost:74,service:56,lead:58,risk:60}},
+        {key:"nothing", label:"Run on the existing buffer and wait", cost:0, lead:10, service:-16, risk:"Critical",
+         note:"No action; high stockout risk.",
+         outcome:"You run on buffer and wait. As the shortage holds, stockouts begin and service falls sharply.",
+         scores:{cost:80,service:34,lead:32,risk:22}}
+      ]},
+    { id:"r2", prompt:"A second producer signals downtime; the shortage may extend two quarters and a key customer threatens to dual-source away from you. Act.",
+      options:[
+        {key:"coinvest", label:"Multi-source allocation + bring a key customer into a joint supply commitment", cost:16, lead:-2, service:12, risk:"Reduced",
+         note:"Locks demand and supply together.",
+         outcome:"You bring a strategic customer into a joint supply commitment across multiple sources. Demand and supply are locked together.",
+         insight:"Collaborative, multi-tier resilience can turn a defection threat into a stickier customer relationship.",
+         scores:{cost:58,service:86,lead:64,risk:88}},
+        {key:"suball", label:"Accelerate substitute qualification across the portfolio", cost:10, lead:12, service:6, risk:"Reduced",
+         note:"Durable independence; engineering-heavy.",
+         outcome:"You roll the substitute material across the portfolio. Durable independence from the constrained input, at an engineering cost.",
+         scores:{cost:62,service:66,lead:48,risk:78}},
+        {key:"spotheavy", label:"Lean heavily on the spot market", cost:36, lead:-4, service:6, risk:"Critical",
+         note:"Unsustainable cost and exposure.",
+         outcome:"Heavy spot reliance keeps some lines running but at unsustainable cost and exposure.",
+         scores:{cost:24,service:72,lead:66,risk:28}},
+        {key:"accept", label:"Ration tightly and accept losing the customer", cost:2, lead:4, service:-14, risk:"Elevated",
+         note:"Protects cost; loses strategic revenue.",
+         outcome:"You ration tightly and let the account go. Cost is protected, but you lose strategic revenue and reference value.",
+         scores:{cost:72,service:40,lead:54,risk:48}}
+      ]}
+  ],
+  bestPractices:[
+    "In allocation markets, prioritize certainty (contracted allocation) over chasing volatile spot prices.",
+    "Pre-qualify substitute materials and grades so engineering can pivot quickly under shortage.",
+    "Ration scarce inputs deliberately using SKU criticality x margin, not reactively."
+  ]
+},
+{
+  id:"surge", type:"Demand Surge", focus:"demand", difficulty:2,
+  supplier:"Cascade Fulfillment", component:"finished-goods capacity", city:"—",
+  metrics:{invDays:9, po:"$1.6M", skus:80, window:14, fin:["$1.5M","$5.0M"]},
+  narrative:"An unexpected viral moment has driven demand to ~3x forecast in two weeks. Your supplier and fulfillment capacity (via {SUP}) are not sized for it. With {INV} days of stock, stockouts are imminent and competitors are circling.",
+  rounds:[
+    { id:"r1", prompt:"Demand is 3x forecast. Capture the upside without breaking the chain.",
+      options:[
+        {key:"expedite", label:"Buy expedited supplier capacity + premium freight", cost:22, lead:-10, service:16, risk:"Neutral",
+         note:"Captures the surge; unit margin falls.",
+         outcome:"You buy expedited capacity and freight. You capture most of the surge; per-unit margin falls but revenue jumps.",
+         insight:"In a demand surge, protecting availability usually outweighs unit-margin, within reason.",
+         scores:{cost:48,service:88,lead:84,risk:58}},
+        {key:"allocate", label:"Allocate to highest-value channels and cap the rest", cost:4, lead:2, service:4, risk:"Neutral",
+         note:"Protects brand and margin; leaves volume on the table.",
+         outcome:"You ration to high-margin channels. Brand and margin are protected, but you leave some volume on the table.",
+         scores:{cost:70,service:66,lead:60,risk:64}},
+        {key:"cm2", label:"Onboard a second contract manufacturer fast", cost:16, lead:9, service:8, risk:"Reduced",
+         note:"Durable capacity; helps the next wave most.",
+         outcome:"You stand up a second contract manufacturer. It builds durable capacity and helps the next wave more than this one.",
+         scores:{cost:58,service:70,lead:52,risk:80}},
+        {key:"price", label:"Raise price to dampen demand", cost:2, lead:0, service:-6, risk:"Elevated",
+         note:"Cools demand; brand-risk on a viral moment.",
+         outcome:"You raise price to match supply. Demand cools, but you risk backlash during a viral moment.",
+         scores:{cost:68,service:50,lead:60,risk:48}},
+        {key:"plan", label:"Hold to plan and accept stockouts", cost:0, lead:6, service:-22, risk:"Critical",
+         note:"Cedes the moment to competitors.",
+         outcome:"You hold to plan. Stockouts spread and competitors capture the demand you created.",
+         scores:{cost:82,service:28,lead:40,risk:30}}
+      ]},
+    { id:"r2", prompt:"The surge is sustaining, not a spike. Build durable capacity before rivals lock up suppliers.",
+      options:[
+        {key:"reserve", label:"Reserve capacity across two suppliers + demand-shaping", cost:12, lead:-2, service:12, risk:"Reduced",
+         note:"Converts the spike response into resilient capacity.",
+         outcome:"You reserve flexible capacity across two suppliers and shape demand. The spike response becomes durable, diversified capacity.",
+         insight:"Turning a spike response into reserved, diversified capacity is the resilient play.",
+         scores:{cost:62,service:84,lead:64,risk:86}},
+        {key:"expedite2", label:"Keep paying expedite premiums", cost:24, lead:-8, service:12, risk:"Elevated",
+         note:"Service stays high; cost structure is fragile.",
+         outcome:"You keep expediting. Service stays high but the cost structure is fragile and exposed.",
+         scores:{cost:40,service:82,lead:80,risk:44}},
+        {key:"singlecm", label:"Sign one large single-CM volume deal", cost:6, lead:0, service:8, risk:"Elevated",
+         note:"Good price; recreates concentration.",
+         outcome:"A single large CM deal secures good pricing but recreates capacity concentration risk.",
+         scores:{cost:72,service:72,lead:62,risk:46}},
+        {key:"throttle", label:"Throttle marketing to match supply", cost:-4, lead:0, service:2, risk:"Neutral",
+         note:"Protects ops; caps growth.",
+         outcome:"You slow demand generation to fit supply. Operations stabilize, but you cap growth and momentum.",
+         scores:{cost:78,service:58,lead:60,risk:62}}
+      ]}
+  ],
+  bestPractices:[
+    "Pre-negotiate surge / flex-capacity clauses with suppliers and 3PLs before you need them.",
+    "Use channel and customer segmentation to direct scarce stock to the highest strategic value.",
+    "Convert a sustained surge into reserved, diversified capacity rather than perpetual expedite premiums."
+  ]
+}
+];
+
+/* ============================================================
+   CLAUDE COWORK BRIDGE
+   cowork-data.js (written by Claude Cowork) sets window.RB_COWORK =
+   { scenarios:[...], coaching:{title,body} }. We validate each generated
+   scenario and fold it into SCENARIOS so the engine treats it like a built-in.
+   Everything is defensive: bad data is skipped, never crashes the app.
+   ============================================================ */
+const RB_RISK_TIERS = ["Reduced","Neutral","Elevated","Critical"];
+function _rbNum(v, def, lo, hi){ v = Number(v); if(!isFinite(v)) v = def; if(lo!=null) v = Math.max(lo,v); if(hi!=null) v = Math.min(hi,v); return v; }
+function _rbStr(v, def){ return (typeof v === "string" && v.trim()) ? v : def; }
+function normalizeCoworkScenario(raw, i){
+  try{
+    if(!raw || typeof raw !== "object") return null;
+    const type = _rbStr(raw.type, null); if(!type) return null;
+    let slug = (_rbStr(raw.id,"") || type).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"") || ("cowork-"+i);
+    const m = raw.metrics || {};
+    const fin = (Array.isArray(m.fin) && m.fin.length>=2) ? [String(m.fin[0]), String(m.fin[1])] : ["$1.0M","$5.0M"];
+    const rounds = (Array.isArray(raw.rounds) ? raw.rounds : []).map((r, ri) => {
+      const opts = (Array.isArray(r.options) ? r.options : []).map((o, oi) => {
+        const sc = o.scores || {};
+        return {
+          key: _rbStr(o.key, "opt"+oi),
+          label: _rbStr(o.label, null),
+          cost: _rbNum(o.cost, 0, -50, 60),
+          lead: Math.round(_rbNum(o.lead, 0, -60, 60)),
+          service: _rbNum(o.service, 0, -40, 40),
+          risk: RB_RISK_TIERS.includes(o.risk) ? o.risk : "Neutral",
+          note: _rbStr(o.note, ""),
+          outcome: _rbStr(o.outcome, "Outcome simulated for this choice."),
+          insight: _rbStr(o.insight, null),
+          scores: {
+            cost: _rbNum(sc.cost,55,0,100), service: _rbNum(sc.service,55,0,100),
+            lead: _rbNum(sc.lead,55,0,100), risk: _rbNum(sc.risk,55,0,100)
+          }
+        };
+      }).filter(o => o.label);
+      return opts.length >= 2 ? { id:_rbStr(r.id,"r"+(ri+1)), prompt:_rbStr(r.prompt,"What is your move?"), options:opts } : null;
+    }).filter(Boolean);
+    if(!rounds.length) return null;
+    return {
+      id: slug, type,
+      focus: _rbStr(raw.focus, "general"),
+      difficulty: Math.round(_rbNum(raw.difficulty, 2, 1, 3)),
+      supplier: _rbStr(raw.supplier, "a key supplier"),
+      component: _rbStr(raw.component, "critical inputs"),
+      city: _rbStr(raw.city, "—"),
+      metrics: {
+        invDays: Math.round(_rbNum(m.invDays,14,0,365)), po: _rbStr(m.po,"$2.0M"),
+        skus: Math.round(_rbNum(m.skus,40,1,99999)), window: Math.round(_rbNum(m.window,21,1,365)), fin
+      },
+      narrative: _rbStr(raw.narrative, type+" affecting {SUP} for {COMP} in {GEO}."),
+      bestPractices: Array.isArray(raw.bestPractices) ? raw.bestPractices.map(String) : [],
+      source: "cowork"
+    };
+  } catch(e){ return null; }
+}
+let COWORK_COUNT = 0, COWORK_COACH = null;
+(function mergeCowork(){
+  try{
+    const data = (typeof window !== "undefined" && window.RB_COWORK) || {};
+    COWORK_COACH = (data.coaching && typeof data.coaching === "object" && (data.coaching.title || data.coaching.body)) ? data.coaching : null;
+    const list = Array.isArray(data.scenarios) ? data.scenarios : [];
+    const seen = new Set(SCENARIOS.map(s => s.id));
+    list.forEach((raw, i) => {
+      const s = normalizeCoworkScenario(raw, i); if(!s) return;
+      while(seen.has(s.id)) s.id = s.id + "-" + (i+1);
+      seen.add(s.id); SCENARIOS.push(s); COWORK_COUNT++;
+    });
+  } catch(e){ console.warn("Cowork data merge skipped:", e); }
+})();
+
+/* War-game postures: selection policies applied to any scenario. */
+const POSTURES_WG = [
+  {key:"lean", name:"Single-Source Lean", desc:"Minimize cost and inventory; tolerate concentration risk.", w:{cost:.6,service:.2,lead:.1,risk:.1}, color:"#c6851b"},
+  {key:"buffered", name:"Dual-Source Buffered", desc:"Diversify supply and hold buffer; pay for resilience.", w:{cost:.1,service:.3,lead:.15,risk:.45}, color:"#1f9d6b"},
+  {key:"agile", name:"Agile Diversified", desc:"Flexible multi-region sourcing tuned to recover fast.", w:{cost:.2,service:.3,lead:.3,risk:.2}, color:"#2e6fb0"}
+];
+
+/* Supplier risk profiler dimensions (1 = low risk, 5 = critical risk). */
+const PROFILER_DIMS = [
+  {key:"geo", label:"Geographic concentration", hint:"Single-region or single-country sourcing exposure"},
+  {key:"single", label:"Single-source dependency", hint:"Share of category spend concentrated with this supplier"},
+  {key:"fin", label:"Financial stability", hint:"Solvency, credit rating, and payment behavior"},
+  {key:"perf", label:"Historical performance", hint:"On-time delivery, quality defects, prior disruptions"},
+  {key:"esg", label:"ESG & compliance risk", hint:"Labor, environmental, and regulatory exposure"}
+];
+
+/* Maturity dimensions with 1-5 level descriptors. */
+const MATURITY_DIMS = [
+  {key:"visibility", label:"Supply Chain Visibility",
+   levels:["No visibility beyond Tier-1 POs","Tier-1 visibility, manual and lagging","Tier-1 dashboards with some lead-time data","Tier-2 visibility with risk alerting","Real-time multi-tier visibility with risk signals"],
+   actions:["Build a Tier-1 supplier and PO register.","Stand up a lead-time and on-time-delivery dashboard.","Begin mapping Tier-2 dependencies for critical categories.","Add automated risk alerting (financial, geographic, weather)."]},
+  {key:"diversification", label:"Supplier Diversification",
+   levels:["Mostly sole-sourced critical items","A few backups, none qualified","Qualified secondary on key categories","Dual-source with reserved capacity","Multi-region, flex-capacity network"],
+   actions:["Inventory all sole-sourced critical items.","Qualify a secondary supplier on top-spend categories.","Negotiate reserved capacity with secondaries.","Add out-of-region options to remove geographic concentration."]},
+  {key:"buffer", label:"Inventory & Buffer Strategy",
+   levels:["Minimal buffer, cost-only logic","Flat safety stock, not risk-based","Some risk-based buffers on key items","Segmented buffers by criticality","Dynamic buffers tied to risk signals"],
+   actions:["Define safety-stock targets for critical SKUs.","Segment inventory policy by criticality and margin.","Tie buffer sizing to supplier lead-time variability.","Automate buffer adjustment from risk signals."]},
+  {key:"governance", label:"Risk Governance & Monitoring",
+   levels:["No formal risk ownership","Ad-hoc, reactive reviews","Periodic supplier risk reviews","Scored risk register with owners","Continuous monitoring with board reporting"],
+   actions:["Assign clear risk ownership for critical categories.","Establish a quarterly supplier risk review.","Maintain a scored, owned risk register.","Add continuous monitoring and escalation thresholds."]},
+  {key:"agility", label:"Response Agility & Playbooks",
+   levels:["No playbooks; improvised response","Tribal knowledge only","Some documented playbooks","Playbooks rehearsed occasionally","Regularly war-gamed and rehearsed"],
+   actions:["Document response playbooks for top disruption types.","Define decision rights and escalation paths.","Run a tabletop exercise on your top risk.","Schedule recurring war-gaming and after-action reviews."]}
+];
+
+/* ====================== ENGINE ====================== */
+const WEIGHTS = {cost:.30, service:.30, lead:.20, risk:.20};
+const BENCH_AVG = {port:61, insolvency:58, tariff:60, material:57, surge:62};
+const STORE_KEY = "rb_state_v2";
+
+function freshState(){ return {session:null, current:null, history:[], playbooks:[], suppliers:[], maturity:null}; }
+let state = freshState();
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+function load(){ try{ const r=localStorage.getItem(STORE_KEY); if(r) state=Object.assign(freshState(),JSON.parse(r)); }catch(e){} }
+load();
+
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const round1=n=>Math.round(n);
+const signed=(n,suf="")=> (n>0?"+":"")+n+suf;
+const money=()=>state.session? "" : "";
+
+function startSession(industry, geo, posture){
+  state.session={industry, geo, posture, startedAt:Date.now()};
+  state.current=null; save();
+}
+
+/* progressive escalation: order by difficulty, advance by completed-run count */
+function scenariosByDifficulty(){ return [...SCENARIOS].sort((a,b)=>a.difficulty-b.difficulty); }
+function nextAutoScenario(){
+  const done=state.history.length;
+  const ordered=scenariosByDifficulty();
+  return ordered[done % ordered.length];
+}
+function getScenario(id){ return SCENARIOS.find(s=>s.id===id); }
+
+function interpolate(scn){
+  const s=state.session||{industry:"your industry",geo:"your primary region"};
+  const m=scn.metrics;
+  return scn.narrative
+    .replaceAll("{SUP}",scn.supplier).replaceAll("{COMP}",scn.component)
+    .replaceAll("{CITY}",scn.city).replaceAll("{GEO}",s.geo).replaceAll("{IND}",s.industry)
+    .replaceAll("{PO}",m.po).replaceAll("{INV}",m.invDays).replaceAll("{SKU}",m.skus)
+    .replaceAll("{WIN}",m.window).replaceAll("{FINLO}",m.fin[0]).replaceAll("{FINHI}",m.fin[1]);
+}
+
+function beginScenario(id){
+  const scn=getScenario(id); if(!scn) return;
+  state.current={
+    scenarioId:id, type:scn.type, title:scn.type, roundIdx:0,
+    choices:[], finished:false,
+    live:{cost:100, service:95, lead:0, risk:"Neutral"},
+    startedAt:Date.now()
+  };
+  save();
+}
+
+function roundComposite(sc){ return sc.cost*WEIGHTS.cost + sc.service*WEIGHTS.service + sc.lead*WEIGHTS.lead + sc.risk*WEIGHTS.risk; }
+
+function chooseOption(roundIdx, key){
+  const cur=state.current; const scn=getScenario(cur.scenarioId);
+  const rnd=scn.rounds[roundIdx];
+  const opt=rnd.options.find(o=>o.key===key); if(!opt) return null;
+  const comp=roundComposite(opt.scores);
+  cur.choices.push({round:roundIdx, key, label:opt.label, cost:opt.cost, lead:opt.lead,
+    service:opt.service, risk:opt.risk, scores:opt.scores, composite:comp,
+    outcome:opt.outcome, insight:opt.insight||null});
+  // evolve live metrics
+  cur.live.cost = round1(cur.live.cost + opt.cost);
+  cur.live.service = clamp(round1(cur.live.service + opt.service),30,100);
+  cur.live.lead = cur.live.lead + opt.lead;
+  cur.live.risk = opt.risk;
+  const last = roundIdx >= scn.rounds.length-1;
+  if(last){ finalizeScenario(); }
+  else { cur.roundIdx = roundIdx+1; }
+  save();
+  return {opt, comp, last};
+}
+
+function optimalPath(scn){
+  return scn.rounds.map(r=>{
+    let best=r.options[0], bc=roundComposite(best.scores);
+    r.options.forEach(o=>{const c=roundComposite(o.scores); if(c>bc){bc=c;best=o;}});
+    return {opt:best, comp:bc};
+  });
+}
+
+function avgSubs(choices){
+  const a={cost:0,service:0,lead:0,risk:0};
+  choices.forEach(c=>{a.cost+=c.scores.cost;a.service+=c.scores.service;a.lead+=c.scores.lead;a.risk+=c.scores.risk;});
+  const n=choices.length||1;
+  return {cost:round1(a.cost/n),service:round1(a.service/n),lead:round1(a.lead/n),risk:round1(a.risk/n)};
+}
+
+function finalizeScenario(){
+  const cur=state.current; const scn=getScenario(cur.scenarioId);
+  const subs=avgSubs(cur.choices);
+  const score=round1(cur.choices.reduce((s,c)=>s+c.composite,0)/(cur.choices.length||1));
+  const opt=optimalPath(scn);
+  const optScore=round1(opt.reduce((s,o)=>s+o.comp,0)/opt.length);
+  const prev=[...state.history].reverse().find(h=>h.type===cur.type);
+  cur.finished=true; cur.score=score; cur.subs=subs;
+  cur.bench={optimal:optScore, industry:BENCH_AVG[scn.id]||60, previous:prev?prev.score:null};
+  const pb=genPlaybook(cur, scn, opt);
+  cur.playbook=pb;
+  state.history.push({type:cur.type, scenarioId:scn.id, score, subs, date:Date.now()});
+  state.playbooks.unshift(pb);
+  if(state.playbooks.length>30) state.playbooks.pop();
+  save();
+}
+
+function genPlaybook(cur, scn, opt){
+  const positives=[], mistakes=[];
+  cur.choices.forEach((c,i)=>{
+    if(c.composite>=70) positives.push("Round "+(i+1)+": “"+c.label+"” — strong call ("+round1(c.composite)+"/100). "+c.outcome);
+    else if(c.composite<55) mistakes.push("Round "+(i+1)+": “"+c.label+"” — underperformed ("+round1(c.composite)+"/100). "+weakReason(c));
+  });
+  if(!positives.length) positives.push("You kept the simulation moving and avoided total inaction, but no single decision scored in the strong range.");
+  if(!mistakes.length) mistakes.push("No decision fell into the weak range — a disciplined, trade-off-aware run.");
+  const recommended=opt.map((o,i)=>"Round "+(i+1)+": "+o.opt.label+" ("+round1(o.comp)+"/100).");
+  return {
+    type:cur.type, scenarioId:scn.id, date:Date.now(), score:cur.score, subs:cur.subs, bench:cur.bench,
+    decisions:cur.choices.map((c,i)=>"Round "+(i+1)+": "+c.label),
+    positives, mistakes, recommended,
+    bestPractices:scn.bestPractices, lessons:deriveLessons(cur)
+  };
+}
+function weakReason(c){
+  const dims=[["cost",c.scores.cost,"cost efficiency"],["service",c.scores.service,"service level"],["lead",c.scores.lead,"lead-time"],["risk",c.scores.risk,"risk exposure"]];
+  dims.sort((a,b)=>a[1]-b[1]);
+  return "The biggest drag was "+dims[0][2]+" ("+dims[0][1]+"/100); it left you exposed on that dimension.";
+}
+function deriveLessons(cur){
+  const s=cur.subs; const arr=[["Cost Efficiency",s.cost],["Service Level",s.service],["Lead-Time Management",s.lead],["Risk Reduction",s.risk]];
+  arr.sort((a,b)=>a[1]-b[1]);
+  const out=[];
+  out.push("Your weakest dimension was "+arr[0][0]+" ("+arr[0][1]+"/100). Build a deliberate plan for it before the next disruption of this type.");
+  out.push("Every option here carried a trade-off — the strongest runs spent on resilience (dual-sourcing, reserved capacity) rather than only reacting to the symptom.");
+  out.push("Address root causes (concentration, single-source dependency) over symptoms (one closed lane); structural fixes scored higher on risk and durability.");
+  return out;
+}
+
+/* ----- supplier risk profiler ----- */
+function profilerTier(c){ if(c<=8)return{t:"Low Risk",cls:"Reduced",color:"#1f9d6b"}; if(c<=15)return{t:"Moderate Risk",cls:"Neutral",color:"#c6851b"}; if(c<=20)return{t:"High Risk",cls:"Elevated",color:"#c0392b"}; return{t:"Critical Risk",cls:"Critical",color:"#8e1f15"}; }
+function computeProfile(name, vals){
+  const composite=PROFILER_DIMS.reduce((s,d)=>s+(vals[d.key]||1),0);
+  return {name, vals, composite, tier:profilerTier(composite), date:Date.now()};
+}
+
+/* ----- maturity ----- */
+function maturityTier(score){ if(score<40)return{t:"Reactive",color:"#c0392b"}; if(score<60)return{t:"Developing",color:"#c6851b"}; if(score<75)return{t:"Established",color:"#2e6fb0"}; if(score<90)return{t:"Proactive",color:"#1f9d6b"}; return{t:"Resilient",color:"#127a4f"}; }
+function computeMaturity(vals){
+  const lv=MATURITY_DIMS.map(d=>vals[d.key]||1);
+  const avg=lv.reduce((a,b)=>a+b,0)/lv.length;
+  const score=round1(avg*20);
+  const roadmap=[];
+  MATURITY_DIMS.forEach(d=>{ const v=vals[d.key]||1; if(v<=3){ roadmap.push({dim:d.label, level:v, action:d.actions[clamp(v-1,0,d.actions.length-1)]}); } });
+  return {vals, score, avg:Math.round(avg*10)/10, tier:maturityTier(score), roadmap};
+}
+
+/* ----- war-game ----- */
+function postureSelect(scn, posture){
+  const picks=scn.rounds.map(r=>{
+    let best=r.options[0], bs=-1;
+    r.options.forEach(o=>{ const sc=o.scores; const v=sc.cost*posture.w.cost+sc.service*posture.w.service+sc.lead*posture.w.lead+sc.risk*posture.w.risk; if(v>bs){bs=v;best=o;} });
+    return best;
+  });
+  const subs=avgSubs(picks.map(o=>({scores:o.scores})));
+  const composite=round1(subs.cost*WEIGHTS.cost+subs.service*WEIGHTS.service+subs.lead*WEIGHTS.lead+subs.risk*WEIGHTS.risk);
+  const cost=picks.reduce((s,o)=>s+o.cost,0)/picks.length;
+  const lead=picks.reduce((s,o)=>s+o.lead,0);
+  const service=picks.reduce((s,o)=>s+o.service,0)/picks.length;
+  const order=["Reduced","Neutral","Elevated","Critical"];
+  const worst=picks.reduce((w,o)=> order.indexOf(o.risk)>order.indexOf(w)?o.risk:w, "Reduced");
+  return {posture, picks, subs, composite, agg:{cost:Math.round(cost),lead,service:Math.round(service),risk:worst}};
+}
+function runWargame(scnId){
+  const scn=getScenario(scnId);
+  const results=POSTURES_WG.map(p=>postureSelect(scn,p));
+  let win=results[0]; results.forEach(r=>{ if(r.composite>win.composite) win=r; });
+  return {scn, results, winner:win.posture.key};
+}
+
+/* ====================== UI ====================== */
+const $=s=>document.querySelector(s);
+const view=()=>$("#view");
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+
+/* custom improvised choice (UI-scope, uses engine helpers) */
+function chooseCustom(roundIdx){
+  const ta=$("#customText"); const text=ta?ta.value.trim():"";
+  const cur=state.current; const scn=getScenario(cur.scenarioId);
+  const scores={cost:60,service:60,lead:58,risk:60}; const comp=roundComposite(scores);
+  cur.choices.push({round:roundIdx,key:"custom",label:"Improvised approach"+(text?": "+text.slice(0,80):""),cost:8,lead:-2,service:2,risk:"Neutral",scores,composite:comp,
+    outcome:"Your improvised approach is scored heuristically in simulation mode: partial benefit, moderate cost, and residual risk. Map it to a structured option for a precise read.",insight:null});
+  cur.live.cost=round1(cur.live.cost+8); cur.live.service=clamp(round1(cur.live.service+2),30,100); cur.live.lead+=-2; cur.live.risk="Neutral";
+  const last=roundIdx>=scn.rounds.length-1; if(last) finalizeScenario(); else cur.roundIdx=roundIdx+1; save();
+  state._outcome=true; renderSim();
+}
+
+/* ---------- shared visual helpers ---------- */
+function gauge(score){
+  const r=70,c=2*Math.PI*r,off=c*(1-clamp(score,0,100)/100);
+  const col=score>=80?'#1f9d6b':score>=65?'#2e6fb0':score>=50?'#c6851b':'#c0392b';
+  return `<div class="gauge"><svg viewBox="0 0 180 180" width="180" height="180">
+    <circle cx="90" cy="90" r="${r}" fill="none" stroke="#eef2f7" stroke-width="14"/>
+    <circle cx="90" cy="90" r="${r}" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"
+      stroke-dasharray="${c}" stroke-dashoffset="${off}" transform="rotate(-90 90 90)"/></svg>
+    <div class="num" style="display:flex;flex-direction:column;align-items:center;justify-content:center">
+    <b style="color:${col}">${score}</b><span>/ 100</span></div></div>`;
+}
+function subBars(subs){
+  const rows=[["Cost Efficiency",subs.cost,"30%"],["Service Level",subs.service,"30%"],["Lead-Time Mgmt",subs.lead,"20%"],["Risk Reduction",subs.risk,"20%"]];
+  return rows.map(r=>`<div class="subscore"><div class="row"><span>${r[0]} <span class="muted">· wt ${r[2]}</span></span><b>${r[1]} / 100</b></div>
+    <div class="bar"><i style="width:${r[1]}%"></i></div></div>`).join("");
+}
+function radar(vals,labels,max,color){
+  const n=vals.length,cx=130,cy=118,R=82;
+  const pt=(i,rad)=>{const a=-Math.PI/2+i*2*Math.PI/n;return [cx+Math.cos(a)*rad,cy+Math.sin(a)*rad];};
+  let rings="";[.25,.5,.75,1].forEach(f=>{let p=vals.map((_,i)=>pt(i,R*f).join(",")).join(" ");rings+=`<polygon points="${p}" fill="none" stroke="#e7edf3" stroke-width="1"/>`;});
+  let axes="",labs="";labels.forEach((l,i)=>{const[x,y]=pt(i,R);axes+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="#e7edf3"/>`;
+    const[lx,ly]=pt(i,R+15);labs+=`<text x="${lx}" y="${ly}" font-size="9.5" fill="#5d6b7a" text-anchor="middle">${l}</text>`;});
+  let poly=vals.map((v,i)=>pt(i,R*clamp(v/max,0,1)).join(",")).join(" ");
+  return `<svg viewBox="0 0 260 236" width="260" height="236">${rings}${axes}<polygon points="${poly}" fill="${color}30" stroke="${color}" stroke-width="2"/>${labs}</svg>`;
+}
+function impCell(label,val,kind){
+  let cls="neu",txt=val;
+  if(kind==="cost"){cls=val>0?"neg":val<0?"pos":"neu";txt=signed(val,"%");}
+  if(kind==="service"){cls=val>0?"pos":val<0?"neg":"neu";txt=signed(val,"%");}
+  if(kind==="lead"){cls=val<0?"pos":val>0?"neg":"neu";txt=signed(val," d");}
+  return `<div class="cell"><div class="l">${label}</div><div class="n ${cls}">${txt}</div></div>`;
+}
+function riskPill(r){return `<span class="pill ${r}">${r}</span>`;}
+function optCard(roundIdx,o,idx){
+  return `<div class="opt" onclick="onChoose(${roundIdx},'${o.key}')">
+    <div class="ttl"><span class="ix">${String.fromCharCode(65+idx)}</span><span>${esc(o.label)}</span></div>
+    <div class="imp">${impCell("Cost",o.cost,"cost")}${impCell("Lead Time",o.lead,"lead")}${impCell("Service",o.service,"service")}
+      <div class="cell"><div class="l">Risk</div><div class="n">${riskPill(o.risk)}</div></div></div>
+    <div class="note">${esc(o.note||"")}</div></div>`;
+}
+
+/* ---------- topbar ---------- */
+function renderTop(){
+  const s=state.session; const c=$("#ctxbar"); const sf=$("#sf-ctx");
+  if(!s){c.innerHTML=`<span class="chip">No active session</span>`; sf.textContent=""; return;}
+  const runs=state.history.length;
+  const avg=runs?round1(state.history.reduce((a,h)=>a+h.score,0)/runs):"—";
+  c.innerHTML=`<span class="chip dot"><b>${esc(s.industry)}</b></span>
+    <span class="chip">Region: <b>${esc(s.geo)}</b></span>
+    <span class="chip">Posture: <b>${esc(s.posture)}</b></span>
+    <span class="chip">Runs: <b>${runs}</b></span>
+    <span class="chip">Avg score: <b>${avg}</b></span>`;
+  sf.textContent="Session active.";
+}
+
+/* ---------- navigation ---------- */
+const NAV_NEEDS_SESSION={sim:1,wargame:1};
+function setActiveNav(v){document.querySelectorAll(".nav a").forEach(a=>a.classList.toggle("active",a.dataset.view===v));}
+function go(v){
+  if(NAV_NEEDS_SESSION[v]&&!state.session){openOnboarding(v);return;}
+  state._view=v; state._outcome=false; setActiveNav(v); renderTop();
+  ({dashboard:renderDashboard,sim:renderSim,wargame:renderWargame,profiler:renderProfiler,maturity:renderMaturity,playbooks:renderPlaybooks,cowork:renderCowork}[v]||renderDashboard)();
+  window.scrollTo(0,0);
+}
+document.addEventListener("click",e=>{const a=e.target.closest(".nav a");if(a&&a.dataset.view){e.preventDefault();go(a.dataset.view);}});
+$("#newSessionBtn").addEventListener("click",()=>openOnboarding("dashboard"));
+
+/* ---------- onboarding ---------- */
+let _ob={industry:null,geo:null,posture:null,next:"dashboard"};
+function openOnboarding(next){
+  _ob={industry:state.session?.industry||null,geo:state.session?.geo||null,posture:state.session?.posture||null,next:next||"dashboard"};
+  $("#modalHost").innerHTML=`<div class="modal-bg"><div class="modal">
+    <div class="eyebrow">Session Initialization</div>
+    <h2>Configure your war-game</h2>
+    <p class="lead">ResilienceAI tailors scenarios to your context. Set these once to begin; you can re-initialize anytime.</p>
+    <label class="fld"><span class="lbl">1 · Industry / category</span>
+      <select id="obInd">${INDUSTRIES.map(i=>`<option ${(_ob.industry===i)?"selected":""}>${i}</option>`).join("")}</select></label>
+    <label class="fld"><span class="lbl">2 · Primary supply-chain geography</span>
+      <select id="obGeo">${GEOGRAPHIES.map(g=>`<option ${(_ob.geo===g)?"selected":""}>${g}</option>`).join("")}</select></label>
+    <div class="fld"><span class="lbl">3 · Current resilience posture</span>
+      <div class="seg" id="obPos">${POSTURES.map(p=>`<button data-k="${p.key}" class="${_ob.posture===p.key?"on":""}" title="${p.desc}">${p.label}</button>`).join("")}</div></div>
+    <div class="flex" style="justify-content:flex-end;margin-top:18px">
+      <button class="btn ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn primary" onclick="submitOnboarding()">Begin session →</button></div>
+  </div></div>`;
+  $("#obPos").addEventListener("click",e=>{const b=e.target.closest("button[data-k]");if(!b)return;
+    _ob.posture=b.dataset.k;document.querySelectorAll("#obPos button").forEach(x=>x.classList.toggle("on",x===b));});
+}
+function closeModal(){$("#modalHost").innerHTML="";}
+function submitOnboarding(){
+  const ind=$("#obInd").value, geo=$("#obGeo").value, pos=_ob.posture||POSTURES[0].key;
+  startSession(ind,geo,pos); closeModal(); renderTop(); go(_ob.next==="dashboard"?"dashboard":_ob.next);
+}
+
+/* ---------- dashboard ---------- */
+const CAPS=[
+  ["◈","Run Simulation","Play an immersive disruption scenario with quantified decision trade-offs and live scoring.","sim"],
+  ["⚔","War-Game Lab","Run one disruption under multiple strategies and compare outcomes side by side.","wargame"],
+  ["◎","Supplier Risk Profiler","Score a supplier across five risk dimensions for a composite vulnerability rating.","profiler"],
+  ["▲","Maturity Assessment","Benchmark your resilience across five dimensions and get an improvement roadmap.","maturity"],
+  ["▤","Playbooks & History","Review generated mitigation playbooks and your score trend over time.","playbooks"],
+  ["✦","Cowork Studio","Generate fresh AI scenarios and get coaching via Claude Cowork — no API key, no setup.","cowork"]
+];
+function renderDashboard(){
+  const s=state.session;
+  if(!s){
+    view().innerHTML=`<div class="card" style="background:linear-gradient(120deg,#102945,#1c4a78);color:#fff;border:0">
+      <div class="eyebrow" style="color:#9fc4ea">Resilience Builder</div>
+      <h1 style="color:#fff;font-size:30px;max-width:680px">Stress-test your supply chain before reality does.</h1>
+      <p style="color:#d6e6f5;max-width:680px">An interactive war-gaming console for procurement and supply-chain leaders. Practice disruption response, quantify every trade-off, and build rehearsed playbooks — all before a real disruption hits.</p>
+      <button class="btn primary" style="margin-top:8px;background:#fff;color:#13355a" onclick="openOnboarding('sim')">Initialize session →</button></div>
+      <div class="grid g3">${CAPS.map(c=>capCard(c)).join("")}</div>
+      <p class="disabled-note">All financial figures are simulation training estimates, not live market data.</p>`;
+    return;
+  }
+  const runs=state.history.length;
+  const avg=runs?round1(state.history.reduce((a,h)=>a+h.score,0)/runs):0;
+  const best=runs?Math.max(...state.history.map(h=>h.score)):0;
+  const trend=state.history.slice(-12);
+  const mat=state.maturity;
+  view().innerHTML=`
+  <div class="h-row"><div><div class="eyebrow">Command Center</div><h1>Welcome back, strategist.</h1></div>
+    <button class="btn primary" onclick="go('sim')">◈ Run a simulation</button></div>
+  ${COWORK_COACH?`<div class="card" style="border:1.5px solid rgba(124,196,255,.35)">
+    <div class="eyebrow">✦ Note from your Cowork coach</div>
+    <h3 style="margin:.2em 0">${esc(COWORK_COACH.title||"Coaching")}</h3>
+    <p class="lead" style="white-space:pre-wrap;max-width:820px">${esc(COWORK_COACH.body||"")}</p></div>`:""}
+  <div class="grid g4">
+    ${tile("Scenarios run",runs,"completed")}
+    ${tile("Average score",runs?avg+" /100":"—","across runs")}
+    ${tile("Best score",runs?best+" /100":"—","personal best")}
+    ${tile("Suppliers profiled",state.suppliers.length,"risk profiles")}
+  </div>
+  <div class="grid g2">
+    <div class="card"><div class="h-row"><h3>Resilience score trend</h3><span class="badge">${runs} run${runs===1?"":"s"}</span></div>
+      ${trend.length?`<div class="kpi-trend">${trend.map(h=>`<i title="${esc(h.type)}: ${h.score}" style="height:${Math.max(6,h.score)}%"></i>`).join("")}</div>
+      <div class="bench" style="margin-top:10px"><span>Latest: <b>${trend[trend.length-1].score}</b></span><span>Avg: <b>${avg}</b></span><span>Best: <b>${best}</b></span></div>`
+      :`<div class="empty"><div class="big">◴</div>No runs yet. Launch your first scenario to start building a track record.</div>`}
+    </div>
+    <div class="card"><div class="h-row"><h3>Resilience maturity</h3>${mat?`<span class="tier" style="background:${mat.tier.color}1a;color:${mat.tier.color}">${mat.tier.t}</span>`:""}</div>
+      ${mat?`<div class="flex"><div style="font-size:40px;font-weight:800;color:var(--navy)">${mat.score}<span style="font-size:16px;color:var(--muted)"> /100</span></div>
+        <div class="muted" style="margin-left:14px">Maturity index across 5 dimensions. ${mat.roadmap.length} improvement action${mat.roadmap.length===1?"":"s"} recommended.</div></div>
+        <button class="btn ghost sm" style="margin-top:12px" onclick="go('maturity')">View assessment →</button>`
+      :`<div class="empty"><div class="big">▲</div>No assessment yet. <br><button class="btn ghost sm" style="margin-top:10px" onclick="go('maturity')">Run maturity assessment →</button></div>`}
+    </div>
+  </div>
+  <h3 style="margin-top:6px">Modules</h3>
+  <div class="grid g3">${CAPS.map(c=>capCard(c)).join("")}</div>`;
+}
+function tile(k,v,s){return `<div class="card tight"><div class="metric" style="border:0;background:transparent;padding:0">
+  <div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div></div>`;}
+function capCard(c){return `<div class="card" style="cursor:pointer" onclick="go('${c[3]}')">
+  <div class="flex"><div style="width:40px;height:40px;border-radius:10px;background:#eef4fb;color:var(--accent);display:grid;place-items:center;font-size:20px">${c[0]}</div>
+  <h3 style="margin:0">${c[1]}</h3></div><p class="lead" style="margin-top:10px">${c[2]}</p>
+  <div style="color:var(--accent);font-weight:600;font-size:13.5px">Open →</div></div>`;}
+
+/* ---------- simulation ---------- */
+function metricBlock(scn,live,showLive){
+  const m=scn.metrics;
+  let base=`<div class="metrics">
+    <div class="metric ${m.invDays<=12?'alert':m.invDays<=20?'warn':''}"><div class="k">Inventory on hand</div><div class="v">${m.invDays} d</div><div class="s">days of safety stock</div></div>
+    <div class="metric"><div class="k">Outstanding POs</div><div class="v">${m.po}</div><div class="s">at-risk commitments</div></div>
+    <div class="metric"><div class="k">Affected SKUs</div><div class="v">${m.skus}</div><div class="s">in disruption scope</div></div>
+    <div class="metric"><div class="k">Est. financial impact</div><div class="v" style="font-size:18px">${m.fin[0]}–${m.fin[1]}</div><div class="s">simulation estimate</div></div>
+  </div>`;
+  if(showLive){
+    base+=`<div class="metrics" style="margin-top:12px">
+      <div class="metric"><div class="k">Cost index</div><div class="v ${live.cost>100?'neg':'pos'}" style="color:${live.cost>100?'var(--bad)':'var(--good)'}">${live.cost}</div><div class="s">base 100</div></div>
+      <div class="metric"><div class="k">Service level</div><div class="v">${live.service}%</div><div class="s">fulfillment</div></div>
+      <div class="metric"><div class="k">Lead-time delta</div><div class="v">${signed(live.lead," d")}</div><div class="s">vs baseline</div></div>
+      <div class="metric"><div class="k">Risk exposure</div><div class="v" style="font-size:18px">${riskPill(live.risk)}</div><div class="s">current</div></div>
+    </div>`;
+  }
+  return base;
+}
+function renderSim(){
+  const cur=state.current;
+  if(!cur || (!state._outcome && cur.finished)){ if(cur&&cur.finished&&!state._outcome) return renderDebrief(); return renderLauncher(); }
+  const scn=getScenario(cur.scenarioId);
+
+  if(state._outcome){
+    const c=cur.choices[cur.choices.length-1];
+    const roundN=c.round+1, totalR=scn.rounds.length;
+    let html=`<div class="h-row"><div><div class="eyebrow">${esc(scn.type)} · Round ${roundN} of ${totalR}</div><h1>Decision logged</h1></div>
+      <span class="chip">Round score: <b>${round1(c.composite)}/100</b></span></div>
+      <div class="card"><div class="flex" style="gap:8px"><span class="badge">Your choice</span><b>${esc(c.label)}</b></div>
+      <div class="outcome"><b>Simulated outcome.</b> ${esc(c.outcome)}</div>
+      ${c.insight?`<div class="insight"><b>AI Insight.</b> ${esc(c.insight)}</div>`:""}
+      <div class="divider"></div>${metricBlock(scn,cur.live,true)}
+      <div class="flex" style="justify-content:flex-end;margin-top:18px">
+      ${cur.finished?`<button class="btn primary" onclick="state._outcome=false;renderSim()">View debrief &amp; resilience score →</button>`
+        :`<button class="btn primary" onclick="state._outcome=false;renderSim()">Continue to next decision →</button>`}</div></div>`;
+    view().innerHTML=html; return;
+  }
+
+  // active round
+  const ri=cur.roundIdx, rnd=scn.rounds[ri];
+  view().innerHTML=`
+    <div class="disrupt"><span class="tag"><span class="pulse"></span> Disruption Alert · ${esc(scn.type)}</span>
+      <h2>${esc(scn.type)} — ${esc(scn.supplier)}</h2>
+      <p>${esc(interpolate(scn))}</p></div>
+    <div class="card" style="margin-top:18px">
+      ${metricBlock(scn, cur.live, cur.choices.length>0)}
+    </div>
+    <div class="card">
+      <div class="h-row"><div><div class="eyebrow">Round ${ri+1} of ${scn.rounds.length}</div><h3 style="margin:0">${esc(rnd.prompt)}</h3></div>
+      <span class="chip">Pick one — every option costs something</span></div>
+      <p class="lead">Projected impact is shown <b>before</b> you commit. Cost ↑ and lead-time ↑ are adverse; service ↑ is favorable.</p>
+      <div class="grid g2" style="margin-top:6px">${rnd.options.map((o,i)=>optCard(ri,o,i)).join("")}</div>
+      <details style="margin-top:14px"><summary style="cursor:pointer;color:var(--accent);font-weight:600">Propose your own approach</summary>
+        <div style="margin-top:10px"><textarea id="customText" rows="2" placeholder="Describe your strategy. It will be scored heuristically in simulation mode."></textarea>
+        <button class="btn ghost sm" style="margin-top:8px" onclick="chooseCustom(${ri})">Submit improvised approach</button></div></details>
+    </div>`;
+}
+function onChoose(ri,key){ chooseOption(ri,key); state._outcome=true; renderSim(); }
+
+function renderLauncher(){
+  const auto=nextAutoScenario();
+  const done=state.history.length;
+  view().innerHTML=`
+  <div class="h-row"><div><div class="eyebrow">Run Simulation</div><h1>Launch a disruption scenario</h1></div></div>
+  <div class="card" style="border:1.5px solid var(--accent);background:#f5faff">
+    <div class="flex" style="justify-content:space-between;flex-wrap:wrap;gap:14px">
+      <div><span class="badge" style="background:#dcebfb00"></span><div class="eyebrow">Recommended next · escalation level ${auto.difficulty}</div>
+        <h3 style="margin:.2em 0">${esc(auto.type)}</h3>
+        <p class="lead" style="max-width:560px">${esc(interpolate(auto))}</p></div>
+      <button class="btn primary" onclick="beginScenario('${auto.id}');state._outcome=false;renderSim()">Launch scenario →</button>
+    </div></div>
+  <div class="h-row"><h3 style="margin:0">Or choose a scenario type</h3>
+    <button class="btn ghost sm" onclick="go('cowork')">✦ Generate fresh scenarios with Cowork →</button></div>
+  <div class="grid g3">${SCENARIOS.map(s=>`
+    <div class="card" style="cursor:pointer" onclick="beginScenario('${s.id}');state._outcome=false;renderSim()">
+      <div class="flex" style="justify-content:space-between"><span class="badge">Level ${s.difficulty}${s.source==="cowork"?' · ✦ Cowork':''}</span>
+        <span class="muted" style="font-size:12px">${s.rounds.length} rounds</span></div>
+      <h3 style="margin:.4em 0 .2em">${esc(s.type)}</h3>
+      <p class="lead" style="font-size:13px">${esc(s.supplier)} · ${esc(s.component)}</p>
+      <div style="color:var(--accent);font-weight:600;font-size:13px">Launch →</div></div>`).join("")}</div>
+  <p class="disabled-note">${done?("You have completed "+done+" run"+(done===1?"":"s")+". Scenarios escalate as you progress."):"Scenarios escalate in complexity as you complete runs."}</p>`;
+}
+
+function renderDebrief(){
+  const cur=state.current, scn=getScenario(cur.scenarioId), pb=cur.playbook, b=cur.bench;
+  const delta=b.previous!=null?cur.score-b.previous:null;
+  view().innerHTML=`
+  <div class="h-row"><div><div class="eyebrow">${esc(scn.type)} · Debrief</div><h1>Resilience Score</h1></div>
+    <button class="btn ghost" onclick="state.current=null;go('sim')">Run another →</button></div>
+  <div class="card"><div class="scorewrap">
+    <div>${gauge(cur.score)}<div style="text-align:center;margin-top:8px"><span class="chip">${scoreStatus(cur.score)}</span></div></div>
+    <div>${subBars(cur.subs)}
+      <div class="divider"></div>
+      <div class="bench">
+        <span>Optimal path: <b>${b.optimal}</b></span>
+        <span>Industry avg: <b>${b.industry}</b></span>
+        <span>Previous run: <b>${b.previous!=null?b.previous:"—"}</b>${delta!=null?` <span class="${delta>=0?'pos':'neg'}">(${signed(delta)})</span>`:""}</span>
+      </div></div>
+  </div></div>
+  ${playbookCard(pb)}
+  <div class="flex" style="justify-content:center;gap:10px;margin:6px 0 20px;flex-wrap:wrap">
+    <button class="btn" onclick="go('playbooks')">▤ Save to playbooks &amp; history</button>
+    <button class="btn" onclick="copyText(exportRunSummary(),'Run summary copied')">✦ Coach me in Cowork</button>
+    <button class="btn primary" onclick="state.current=null;go('sim')">◈ Next scenario →</button></div>`;
+}
+function scoreStatus(s){return s>=85?"Elite — well above benchmark":s>=70?"Strong — above industry average":s>=55?"Adequate — room to improve":"Fragile — high exposure";}
+
+function playbookCard(pb){
+  const d=new Date(pb.date);
+  return `<div class="card">
+    <div class="h-row"><div><div class="eyebrow">Mitigation Playbook</div><h2 style="margin:0">${esc(pb.type)}</h2></div>
+      <span class="chip">${d.toLocaleDateString()} · ${pb.score}/100</span></div>
+    ${pbSec("Decisions made",pb.decisions)}
+    ${pbSec("Positive outcomes",pb.positives)}
+    ${pbSec("Mistakes &amp; gaps",pb.mistakes)}
+    ${pbSec("Recommended response strategy",pb.recommended)}
+    ${pbSec("Best practices for this disruption type",pb.bestPractices)}
+    ${pbSec("Lessons learned",pb.lessons)}
+  </div>`;
+}
+function pbSec(title,items){
+  return `<div style="margin-bottom:14px"><div style="font-weight:700;color:var(--navy);margin-bottom:6px">${title}</div>
+    <ul style="margin:0;padding-left:20px">${items.map(i=>`<li style="margin-bottom:5px">${esc(i)}</li>`).join("")}</ul></div>`;
+}
+
+/* ---------- war-game ---------- */
+let _wgScn=SCENARIOS[0].id;
+function renderWargame(){
+  const res=runWargame(_wgScn); const scn=res.scn;
+  view().innerHTML=`
+  <div class="h-row"><div><div class="eyebrow">War-Game Lab</div><h1>Strategy comparison</h1></div></div>
+  <div class="card"><div class="flex" style="gap:12px;flex-wrap:wrap;align-items:flex-end">
+    <label class="fld" style="margin:0;min-width:260px"><span class="lbl">Disruption scenario</span>
+      <select id="wgSel" onchange="_wgScn=this.value;renderWargame()">${SCENARIOS.map(s=>`<option value="${s.id}" ${s.id===_wgScn?"selected":""}>${s.type}</option>`).join("")}</select></label>
+    <p class="lead" style="margin:0;flex:1;min-width:240px">The same disruption is run under three strategic postures. Each posture auto-selects decisions consistent with its philosophy; outcomes are scored on the standard weighted model.</p>
+  </div>
+  <div class="outcome" style="border-color:var(--accent);background:#eef4fb"><b>Scenario.</b> ${esc(interpolate(scn))}</div></div>
+  <div class="grid g3">${res.results.map(r=>wgCard(r,res.winner)).join("")}</div>
+  <div class="card"><h3>Side-by-side outcomes</h3>
+    <table class="tbl"><thead><tr><th>Posture</th><th>Cost idx</th><th>Lead Δ</th><th>Service</th><th>Risk</th><th>Resilience</th></tr></thead>
+    <tbody>${res.results.map(r=>`<tr><td><b>${r.posture.name}</b></td>
+      <td>${signed(r.agg.cost,"%")}</td><td>${signed(r.agg.lead," d")}</td><td>${signed(r.agg.service,"%")}</td>
+      <td>${riskPill(r.agg.risk)}</td><td><b>${r.composite}/100</b></td></tr>`).join("")}</tbody></table>
+    <div class="insight" style="margin-top:14px"><b>AI Insight.</b> ${wgVerdict(res)}</div></div>`;
+}
+function wgCard(r,winner){
+  const win=r.posture.key===winner;
+  return `<div class="card" style="${win?'border:2px solid '+r.posture.color:''}">
+    <div class="flex" style="justify-content:space-between"><span class="tier" style="background:${r.posture.color}1a;color:${r.posture.color}">${r.posture.name}</span>
+      ${win?`<span class="badge" style="background:${r.posture.color}1a;color:${r.posture.color}">Best</span>`:""}</div>
+    <p class="lead" style="font-size:13px;margin:10px 0">${r.posture.desc}</p>
+    <div style="font-size:34px;font-weight:800;color:${r.posture.color}">${r.composite}<span style="font-size:14px;color:var(--muted)"> /100</span></div>
+    <div class="divider"></div>${subBars(r.subs)}</div>`;
+}
+function wgVerdict(res){
+  const sorted=[...res.results].sort((a,b)=>b.composite-a.composite);
+  const top=sorted[0],bot=sorted[sorted.length-1];
+  return `For a <b>${esc(res.scn.type)}</b>, the <b>${top.posture.name}</b> posture delivers the strongest resilience (${top.composite}/100) versus ${bot.posture.name} (${bot.composite}/100) — a ${top.composite-bot.composite}-point gap. The difference is concentrated in risk reduction and service continuity, which is where resilience investment pays back during this disruption type.`;
+}
+
+/* ---------- supplier risk profiler ---------- */
+let _pf={name:"",vals:{}}; PROFILER_DIMS.forEach(d=>_pf.vals[d.key]=1);
+function renderProfiler(){
+  view().innerHTML=`
+  <div class="h-row"><div><div class="eyebrow">Supplier Risk Profiler</div><h1>Five-dimension risk profile</h1></div></div>
+  <div class="grid g2">
+    <div class="card"><label class="fld"><span class="lbl">Supplier name</span>
+      <input id="pfName" type="text" placeholder="e.g., NorthBridge Components" value="${esc(_pf.name)}"></label>
+      <p class="lead" style="font-size:13px">Rate each dimension from 1 (low risk) to 5 (critical risk).</p>
+      ${PROFILER_DIMS.map(d=>`<div class="fld"><span class="lbl">${d.label}<br><span class="muted" style="font-weight:400;font-size:12px">${d.hint}</span></span>
+        <div class="scale" data-dim="${d.key}">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="${_pf.vals[d.key]===n?'on':''}">${n}</button>`).join("")}</div></div>`).join("")}
+      <button class="btn primary" onclick="saveProfile()">Generate risk profile</button>
+    </div>
+    <div class="card" id="pfResult">${profileResultHtml()}</div>
+  </div>
+  ${state.suppliers.length?`<div class="card"><h3>Profiled suppliers</h3>
+    <table class="tbl"><thead><tr><th>Supplier</th><th>Composite</th><th>Tier</th><th>Date</th></tr></thead>
+    <tbody>${state.suppliers.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td>${s.composite}/25</td>
+      <td><span class="pill ${s.tier.cls}">${s.tier.t}</span></td><td>${new Date(s.date).toLocaleDateString()}</td></tr>`).join("")}</tbody></table></div>`:""}`;
+  document.querySelectorAll(".scale").forEach(sc=>sc.addEventListener("click",e=>{
+    const b=e.target.closest("button[data-n]");if(!b)return;const dim=sc.dataset.dim;
+    _pf.vals[dim]=+b.dataset.n;sc.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    $("#pfResult").innerHTML=profileResultHtml();}));
+  const nm=$("#pfName"); if(nm) nm.addEventListener("input",e=>_pf.name=e.target.value);
+}
+function profileResultHtml(){
+  const p=computeProfile(_pf.name||"Unnamed supplier",_pf.vals);
+  const labels=["Geo","Single-src","Financial","Performance","ESG"];
+  const vals=PROFILER_DIMS.map(d=>_pf.vals[d.key]);
+  return `<div class="h-row"><h3 style="margin:0">Risk profile</h3>
+    <span class="tier" style="background:${p.tier.color}1a;color:${p.tier.color}">${p.tier.t}</span></div>
+    <div style="text-align:center">${radar(vals,labels,5,p.tier.color)}</div>
+    <div class="flex" style="justify-content:center;gap:18px;margin-top:4px">
+      <div style="text-align:center"><div style="font-size:32px;font-weight:800;color:${p.tier.color}">${p.composite}<span style="font-size:14px;color:var(--muted)">/25</span></div>
+      <div class="muted" style="font-size:12px">Composite vulnerability</div></div></div>
+    <div class="divider"></div>
+    <table class="tbl"><thead><tr><th>Dimension</th><th>Score</th></tr></thead><tbody>
+    ${PROFILER_DIMS.map(d=>`<tr><td>${d.label}</td><td><b>${_pf.vals[d.key]}</b>/5</td></tr>`).join("")}</tbody></table>`;
+}
+function saveProfile(){
+  const p=computeProfile(($("#pfName").value||"Unnamed supplier"),{..._pf.vals});
+  state.suppliers.unshift(p); if(state.suppliers.length>20)state.suppliers.pop(); save(); renderProfiler();
+}
+
+/* ---------- maturity ---------- */
+let _mt={}; MATURITY_DIMS.forEach(d=>_mt[d.key]=3);
+function renderMaturity(){
+  if(state.maturity){MATURITY_DIMS.forEach(d=>_mt[d.key]=state.maturity.vals[d.key]||_mt[d.key]);}
+  view().innerHTML=`
+  <div class="h-row"><div><div class="eyebrow">Maturity Assessment</div><h1>Resilience maturity</h1></div></div>
+  <div class="grid g2">
+    <div class="card"><p class="lead" style="font-size:13px">Select the level that best describes your organization on each dimension (1 = least mature, 5 = most mature).</p>
+      ${MATURITY_DIMS.map(d=>`<div class="fld"><span class="lbl">${d.label}</span>
+        <div class="scale" data-dim="${d.key}">${[1,2,3,4,5].map(n=>`<button data-n="${n}" class="${_mt[d.key]===n?'on':''}" title="${esc(d.levels[n-1])}">${n}</button>`).join("")}</div>
+        <div class="muted" style="font-size:12px;margin-top:4px" id="lvl-${d.key}">${esc(d.levels[_mt[d.key]-1])}</div></div>`).join("")}
+      <button class="btn primary" onclick="saveMaturity()">Save assessment</button>
+    </div>
+    <div class="card" id="mtResult">${maturityResultHtml()}</div>
+  </div>`;
+  document.querySelectorAll(".scale").forEach(sc=>sc.addEventListener("click",e=>{
+    const b=e.target.closest("button[data-n]");if(!b)return;const dim=sc.dataset.dim;_mt[dim]=+b.dataset.n;
+    sc.querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));
+    const dd=MATURITY_DIMS.find(x=>x.key===dim); $("#lvl-"+dim).textContent=dd.levels[_mt[dim]-1];
+    $("#mtResult").innerHTML=maturityResultHtml();}));
+}
+function maturityResultHtml(){
+  const m=computeMaturity(_mt);
+  const labels=["Visibility","Diversify","Buffers","Governance","Agility"];
+  const vals=MATURITY_DIMS.map(d=>_mt[d.key]);
+  return `<div class="h-row"><h3 style="margin:0">Maturity index</h3>
+    <span class="tier" style="background:${m.tier.color}1a;color:${m.tier.color}">${m.tier.t}</span></div>
+    <div style="text-align:center">${radar(vals,labels,5,m.tier.color)}</div>
+    <div style="text-align:center"><div style="font-size:34px;font-weight:800;color:${m.tier.color}">${m.score}<span style="font-size:14px;color:var(--muted)">/100</span></div></div>
+    <div class="divider"></div><div style="font-weight:700;color:var(--navy);margin-bottom:6px">Improvement roadmap</div>
+    ${m.roadmap.length?`<ul style="margin:0;padding-left:20px">${m.roadmap.map(r=>`<li style="margin-bottom:6px"><b>${esc(r.dim)}</b> (level ${r.level}): ${esc(r.action)}</li>`).join("")}</ul>`
+      :`<p class="lead">Strong across all dimensions — focus on sustaining and rehearsing. Consider regular war-gaming to keep playbooks sharp.</p>`}`;
+}
+function saveMaturity(){ state.maturity=computeMaturity(_mt); save(); $("#mtResult").innerHTML=maturityResultHtml(); renderTop(); }
+
+/* ---------- playbooks & history ---------- */
+function renderPlaybooks(){
+  const h=state.history;
+  view().innerHTML=`
+  <div class="h-row"><div><div class="eyebrow">Playbooks &amp; History</div><h1>Your resilience record</h1></div></div>
+  ${h.length?`<div class="card"><div class="h-row"><h3>Score history</h3><span class="badge">${h.length} runs</span></div>
+    <div class="kpi-trend">${h.slice(-16).map(x=>`<i title="${esc(x.type)}: ${x.score}" style="height:${Math.max(6,x.score)}%"></i>`).join("")}</div></div>`:""}
+  ${state.playbooks.length? state.playbooks.map(pb=>playbookCard(pb)).join("")
+    :`<div class="card"><div class="empty"><div class="big">▤</div>No playbooks yet. Complete a simulation to generate your first mitigation playbook.
+      <br><button class="btn primary" style="margin-top:12px" onclick="go('sim')">Run a simulation →</button></div></div>`}`;
+}
+
+/* ---------- Claude Cowork Studio ---------- */
+function toast(msg){
+  let t=document.getElementById("rbToast");
+  if(!t){ t=document.createElement("div"); t.id="rbToast"; document.body.appendChild(t); }
+  t.textContent=msg; t.style.opacity="1"; t.style.transform="translateX(-50%) translateY(0)";
+  clearTimeout(t._h); t._h=setTimeout(()=>{ t.style.opacity="0"; t.style.transform="translateX(-50%) translateY(8px)"; },2400);
+}
+function fallbackCopy(txt,done){
+  const ta=document.createElement("textarea"); ta.value=txt; ta.style.position="fixed"; ta.style.opacity="0"; ta.style.left="-9999px";
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  try{ document.execCommand("copy"); }catch(e){} ta.remove(); done&&done();
+}
+function copyText(txt,label){
+  const done=()=>toast((label||"Copied")+" — paste it into the Claude Cowork chat");
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done,()=>fallbackCopy(txt,done)); }
+  else fallbackCopy(txt,done);
+}
+/* prompt registry → one-click copy without attribute-escaping pitfalls */
+const COWORK_PROMPTS={};
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-copy]"); if(!b)return;
+  const t=COWORK_PROMPTS[b.getAttribute("data-copy")]; if(t) copyText(t,b.getAttribute("data-label")||"Prompt copied"); });
+
+function sessionCtx(){ const s=state.session; return s?(s.industry+" · "+s.geo+" · "+s.posture+" posture"):"your context (start a session to tailor it)"; }
+function genScenarioPrompt(){
+  const s=state.session;
+  const ctx=s?("Industry: "+s.industry+". Primary geography: "+s.geo+". Current resilience posture: "+s.posture+".")
+            :"Industry: (pick a realistic one). Primary geography: (pick one).";
+  return [
+"Read cowork/SCENARIO-SCHEMA.md in this project, then generate 3 fresh, realistic supply-chain disruption scenarios for my Resilience Builder app.",
+"",
+"Tailor them to:",
+ctx,
+"",
+"Rules:",
+"- Match the exact JSON shape in cowork/SCENARIO-SCHEMA.md: id, type, difficulty (1-3), supplier, component, metrics, narrative, 2 rounds, 4-5 options per round (each with cost / lead / service / risk and 0-100 sub-scores), and bestPractices.",
+"- Keep them distinct from the 5 built-ins: Port Closure, Tier-1 Supplier Insolvency, Tariff & Trade Shock, Critical Material Shortage, Demand Surge.",
+"- Append them to the `scenarios` array in web-app/cowork-data.js. Keep anything already there. Do not edit index.html.",
+"",
+"Then tell me to reload the app (Ctrl/Cmd + R) to play them."
+  ].join("\n");
+}
+function exportRunSummary(){
+  const pb=state.playbooks[0], s=state.session||{};
+  if(!pb) return "Complete a simulation in Resilience Builder first, then ask Claude Cowork to coach you on the run.";
+  const L=[];
+  L.push("Act as my supply-chain resilience coach. Here is my Resilience Builder run — assess my decisions, name the single highest-leverage change, and give me a sharper playbook.");
+  L.push("");
+  L.push("Context: "+(s.industry||"—")+" · "+(s.geo||"—")+" · "+(s.posture||"—")+" posture.");
+  L.push("Scenario: "+pb.type+"  |  Resilience score: "+pb.score+"/100 (optimal "+pb.bench.optimal+", industry "+pb.bench.industry+(pb.bench.previous!=null?(", previous "+pb.bench.previous):"")+").");
+  L.push("Sub-scores — Cost "+pb.subs.cost+", Service "+pb.subs.service+", Lead-time "+pb.subs.lead+", Risk "+pb.subs.risk+" (each /100).");
+  L.push("");
+  L.push("Decisions I made:");
+  pb.decisions.forEach(d=>L.push("  - "+d));
+  L.push("");
+  L.push("Optional: write a 2-3 sentence coaching note and save it as the `coaching` object ({title, body}) in web-app/cowork-data.js so it shows on my dashboard next reload.");
+  return L.join("\n");
+}
+function coworkMiniPrompt(key,title,prompt){
+  COWORK_PROMPTS[key]=prompt;
+  return `<div class="card tight"><div style="font-weight:700;color:var(--navy);margin-bottom:10px">${esc(title)}</div>
+    <button class="btn ghost sm" data-copy="${key}" data-label="Prompt copied">⧉ Copy prompt</button></div>`;
+}
+function renderCowork(){
+  const hasRun=state.playbooks.length>0;
+  COWORK_PROMPTS.gen=genScenarioPrompt();
+  COWORK_PROMPTS.coach=hasRun?exportRunSummary():"";
+  const ind=(state.session&&state.session.industry)||"my industry";
+  const geo=(state.session&&state.session.geo)||"my region";
+  view().innerHTML=`
+  <div class="h-row"><div><div class="eyebrow">AI Engine</div><h1>Claude Cowork Studio</h1></div>
+    <span class="chip dot"><b>${COWORK_COUNT}</b>&nbsp;Cowork scenario${COWORK_COUNT===1?"":"s"} loaded</span></div>
+
+  <div class="card" style="border:1.5px solid rgba(124,196,255,.35)">
+    <div class="eyebrow">How this works</div>
+    <h3 style="margin:.2em 0">Claude Cowork is your scenario generator and coach</h3>
+    <p class="lead" style="max-width:780px">This app runs entirely in your browser — no install, no server, no API key. When you want <b>fresh, unlimited scenarios</b> or <b>personalized coaching</b>, you ask Claude Cowork in the chat beside this window. Cowork writes the content into <code>web-app/cowork-data.js</code>; you reload this page and it appears.</p>
+    <ol class="lead" style="max-width:780px">
+      <li><b>Copy</b> a prompt below.</li>
+      <li><b>Paste</b> it into the Claude Cowork chat and send.</li>
+      <li>When Cowork says it's done, <b>reload this page</b> (Ctrl/Cmd&nbsp;+&nbsp;R).</li>
+    </ol>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <div class="h-row"><h3 style="margin:0">① Generate fresh scenarios</h3><span class="badge">most used</span></div>
+      <p class="lead">Tailored to ${esc(sessionCtx())}.</p>
+      <pre class="rb-prompt">${esc(genScenarioPrompt())}</pre>
+      <button class="btn primary" data-copy="gen" data-label="Scenario prompt copied">⧉ Copy generate-scenarios prompt</button>
+    </div>
+    <div class="card">
+      <div class="h-row"><h3 style="margin:0">② Get coached on your last run</h3></div>
+      ${hasRun?`<p class="lead">Hand your most recent run (${esc(state.playbooks[0].type)}, ${state.playbooks[0].score}/100) to Cowork for a sharper playbook.</p>
+        <pre class="rb-prompt">${esc(exportRunSummary())}</pre>
+        <button class="btn primary" data-copy="coach" data-label="Run summary copied">⧉ Copy my-run coaching prompt</button>`
+      :`<div class="empty"><div class="big">◴</div>Complete a simulation first, then come back to get AI coaching on your decisions.
+        <br><button class="btn ghost sm" style="margin-top:10px" onclick="go('sim')">Run a simulation →</button></div>`}
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>More prompts</h3>
+    <div class="grid g3">
+      ${coworkMiniPrompt("harder","Make it harder","Generate 3 escalation-level-3 scenarios for my Resilience Builder app — multi-tier failures, tighter inventory, bigger financial exposure. Follow cowork/SCENARIO-SCHEMA.md and append to the scenarios array in web-app/cowork-data.js.")}
+      ${coworkMiniPrompt("mine","My industry only","Generate 3 scenarios specific to "+ind+" sourcing from "+geo+". Follow cowork/SCENARIO-SCHEMA.md and append to the scenarios array in web-app/cowork-data.js.")}
+      ${coworkMiniPrompt("reset","Reset generated content","Reset web-app/cowork-data.js to its empty default — remove generated scenarios and any coaching note, but keep the window.RB_COWORK structure and comments intact.")}
+    </div>
+    <p class="disabled-note">Cowork only edits <code>web-app/cowork-data.js</code> — your built-in scenarios and saved history are never touched.</p>
+  </div>
+
+  ${COWORK_COACH?`<div class="card"><div class="eyebrow">✦ Note from your Cowork coach</div>
+    <h3 style="margin:.2em 0">${esc(COWORK_COACH.title||"Coaching")}</h3>
+    <p class="lead" style="white-space:pre-wrap;max-width:820px">${esc(COWORK_COACH.body||"")}</p></div>`:""}`;
+}
+
+/* ---------- boot ---------- */
+go("dashboard");
+if(!state.session) openOnboarding("dashboard");
+
+</script>
+</body>
+</html>
